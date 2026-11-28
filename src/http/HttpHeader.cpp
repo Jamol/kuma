@@ -77,11 +77,67 @@ bool parse_content_length(const std::string &value, uint64_t &out)
     return true;
 }
 
+bool parse_transfer_encoding(const std::string &value, bool &chunked)
+{
+    const char *data = value.data();
+    size_t len = value.size();
+    auto trim_ows = [](const char *&s, size_t &l) {
+        while (l > 0 && (*s == ' ' || *s == '\t')) {
+            ++s;
+            --l;
+        }
+        while (l > 0 && (s[l - 1] == ' ' || s[l - 1] == '\t')) {
+            --l;
+        }
+    };
+
+    bool last_is_chunked = false;
+    size_t pos = 0;
+    for (;;) {
+        size_t comma = pos;
+        while (comma < len && data[comma] != ',') {
+            ++comma;
+        }
+        const char *seg = data + pos;
+        size_t seg_len = comma - pos;
+        trim_ows(seg, seg_len);
+        if (seg_len == 0) {
+            return false;
+        }
+        size_t semi = 0;
+        while (semi < seg_len && seg[semi] != ';') {
+            ++semi;
+        }
+        const char *name = seg;
+        size_t name_len = semi;
+        trim_ows(name, name_len);
+        if (name_len == 0) {
+            return false;
+        }
+        bool is_chunked = kev::is_equal(std::string(name, name_len), strChunked);
+        if (is_chunked) {
+            if (semi < seg_len) {       // "chunked" does not take parameters
+                return false;
+            }
+            if (comma < len) {          // chunked must be the final coding
+                return false;
+            }
+        }
+        last_is_chunked = is_chunked;
+        if (comma >= len) {
+            break;
+        }
+        pos = comma + 1;
+    }
+    chunked = last_is_chunked;
+    return true;
+}
+
 }
 
 
 HttpHeader::HttpHeader(bool is_outgoing, bool is_http2)
-: is_outgoing_(is_outgoing), is_http2_(is_http2)
+: is_http2_(is_http2), is_outgoing_(is_outgoing)
 {
     
 }
@@ -105,20 +161,40 @@ KMError HttpHeader::addHeader(std::string name, std::string value)
                         << content_length_ << " vs " << c_len);
             return KMError::INVALID_PARAM;
         }
+        if (!is_outgoing_ && hasHeader(strTransferEncoding)) {
+            KM_ERRTRACE(std::string("HttpHeader::addHeader, Content-Length after Transfer-Encoding: ")
+                        << getHeader(strTransferEncoding));
+            return KMError::INVALID_PARAM;
+        }
         has_content_length_ = true;
         content_length_ = static_cast<size_t>(c_len);
         if (is_outgoing_ && is_chunked_) {
             return KMError::NOERR;
         }
     } else if (kev::is_equal(name, strTransferEncoding)) {
-        is_chunked_ = true;
-        if (!is_http2_) {
-            if (is_outgoing_ && has_content_length_) {
-                removeHeader(strContentLength);
-            }
-        } else { // is_http2_
+        if (is_http2_) { // no chunked framing in HTTP/2, body length comes from DATA frames
             return KMError::NOERR;
         }
+        bool chunked = false;
+        if (!parse_transfer_encoding(value, chunked)) {
+            KM_ERRTRACE(std::string("HttpHeader::addHeader, invalid Transfer-Encoding: ") << value);
+            return KMError::INVALID_PARAM;
+        }
+        if (is_chunked_) {
+            KM_ERRTRACE(std::string("HttpHeader::addHeader, chunked is not the final coding: ")
+                        << getHeader(strTransferEncoding) << " / " << value);
+            return KMError::INVALID_PARAM;
+        }
+        if (is_outgoing_) {
+            if (has_content_length_) {
+                removeHeader(strContentLength);
+            }
+        } else if (has_content_length_) {
+            KM_ERRTRACE(std::string("HttpHeader::addHeader, Transfer-Encoding after Content-Length: ")
+                        << value);
+            return KMError::INVALID_PARAM;
+        }
+        is_chunked_ = chunked;
     }
     
     if (is_http2_) {

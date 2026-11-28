@@ -305,6 +305,12 @@ HttpParser::Impl::ParseState HttpParser::Impl::parseHttp(const char*& cur_pos, c
                 }
                 if (isRequest()) {
                     HttpHeader::processHeader();
+                    if (!is_chunked_ && hasHeader(strTransferEncoding)) {
+                        KM_ERRTRACE("HttpParser::parseHttp, request Transfer-Encoding without chunked: "
+                                    << getHeader(strTransferEncoding));
+                        read_state_ = HTTP_READ_ERROR;
+                        return PARSE_STATE_ERROR;
+                    }
                 } else {
                     HttpHeader::processHeader(status_code_, method_);
                 }
