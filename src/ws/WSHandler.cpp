@@ -185,12 +185,12 @@ WSError WSHandler::decodeFrame(uint8_t* data, size_t len)
                             ctx_.state = DecodeState::IN_ERROR;
                             return WSError::INVALID_LENGTH;
                         }
-                        ctx_.hdr.length = (uint32_t)ctx_.hdr.xpl.xpl64;
-                        if(ctx_.hdr.length > WS_MAX_FRAME_DATA_LENGTH)
+                        if(ctx_.hdr.xpl.xpl64 > WS_MAX_FRAME_DATA_LENGTH)
                         {// invalid ex payload length
                             ctx_.state = DecodeState::IN_ERROR;
                             return WSError::INVALID_LENGTH;
                         }
+                        ctx_.hdr.length = (uint32_t)ctx_.hdr.xpl.xpl64;
                         ctx_.state = DecodeState::MASKEY;
                     } else {
                         return WSError::NEED_MORE_DATA;

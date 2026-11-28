@@ -615,7 +615,7 @@ bool H2ConnectionImpl::handleHeadersComplete(uint32_t stream_id, const HeaderVec
     if (tcp_conn_.isServer() && !isPromisedStream(stream_id) && accept_cb_) {
         std::string method, path, host, protocol;
         for (auto const &kv : header_vec) {
-            if (kv.first[0] != ':') {
+            if (kv.first.empty() || kv.first[0] != ':') {
                 break;
             }
             if (method.empty() && kev::is_equal(kv.first, H2HeaderMethod)) {

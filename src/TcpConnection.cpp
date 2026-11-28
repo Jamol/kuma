@@ -93,7 +93,7 @@ int TcpConnection::send(const void *data, size_t len)
         }
     }
     int ret = tcp_.send(data, len);
-    if (ret > 0) {
+    if (ret >= 0) {
         if (static_cast<size_t>(ret) < len) {
             KMBuffer buf((char*)data + ret, len - ret, len - ret);
             appendSendBuffer(buf);
@@ -154,7 +154,7 @@ int TcpConnection::send(const KMBuffer &buf)
     }
     int chain_len = static_cast<int>(buf.chainLength());
     int ret = tcp_.send(buf);
-    if (ret > 0) {
+    if (ret >= 0) {
         if (ret < chain_len) {
             if (send_buffer_) {
                 send_buffer_->append(buf.subbuffer(ret, chain_len - ret));
@@ -221,10 +221,10 @@ void TcpConnection::onReceive(KMError err)
 {
     if(!initData_.empty()) {
         auto ret = data_cb_(&initData_[0], initData_.size());
+        initData_.clear();
         if (ret != KMError::NOERR) {
             return;
         }
-        initData_.clear();
     }
     uint8_t buf[64*1024];
     do {

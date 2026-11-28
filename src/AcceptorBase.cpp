@@ -194,6 +194,8 @@ KMError AcceptorBase::close()
             loop->sync([this] {
                 cleanup();
             });
+        } else {
+            cleanup();
         }
     }
     return KMError::NOERR;
