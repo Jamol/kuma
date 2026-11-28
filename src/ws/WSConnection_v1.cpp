@@ -22,6 +22,7 @@
 
 #include "WSConnection_v1.h"
 #include "libkev/src/utils/kmtrace.h"
+#include "libkev/src/utils/utils.h"
 #include "utils/base64.h"
 #include "exts/ExtensionHandler.h"
 
@@ -30,6 +31,7 @@ using namespace kuma::ws;
 
 
 static std::string generate_sec_accept_value(const std::string& sec_ws_key);
+static std::string generate_sec_ws_key();
 
 WSConnection_V1::WSConnection_V1(const EventLoopPtr &loop)
 : stream_(new H1xStream(loop))
@@ -113,7 +115,8 @@ KMError WSConnection_V1::connect_i(const std::string& ws_url)
     if (!origin_.empty()) {
         addHeader("Origin", origin_);
     }
-    addHeader(kSecWebSocketKey, "dGhlIHNhbXBsZSBub25jZQ==");
+    sec_ws_key_ = generate_sec_ws_key();
+    addHeader(kSecWebSocketKey, sec_ws_key_);
     if (!subprotocol_.empty()) {
         addHeader(kSecWebSocketProtocol, subprotocol_);
     }
@@ -275,6 +278,13 @@ void WSConnection_V1::handleUpgradeResponse()
         KM_ERRXTRACE("handleUpgradeResponse, invalid status code: "<<status_code);
         err = KMError::PROTO_ERROR;
     }
+    if (err == KMError::NOERR) {
+        auto const &sec_accept = rsp_header.getHeader(kSecWebSocketAccept);
+        if (sec_ws_key_.empty() || sec_accept != generate_sec_accept_value(sec_ws_key_)) {
+            KM_ERRXTRACE("handleUpgradeResponse, invalid Sec-WebSocket-Accept: "<<sec_accept);
+            err = KMError::PROTO_ERROR;
+        }
+    }
     
     if (err == KMError::NOERR) {
         checkHandshake();
@@ -336,6 +346,7 @@ void WSConnection_V1::onData(KMBuffer &buf)
 }
 
 #ifdef KUMA_HAS_OPENSSL
+#include <openssl/rand.h>
 #include <openssl/sha.h>
 #else
 #include "sha1/sha1.h"
@@ -359,3 +370,16 @@ static std::string generate_sec_accept_value(const std::string& sec_ws_key)
     return x64_encode(uShaRst2, SHA1_DIGEST_SIZE, false);
 }
 
+static std::string generate_sec_ws_key()
+{
+    uint8_t nonce[16] = {0};
+#ifdef KUMA_HAS_OPENSSL
+    if (RAND_bytes(nonce, static_cast<int>(sizeof(nonce))) != 1) {
+        KM_WARNTRACE("generate_sec_ws_key, RAND_bytes failed, falling back to random_bytes");
+        kev::random_bytes(nonce, sizeof(nonce));
+    }
+#else
+    kev::random_bytes(nonce, sizeof(nonce));
+#endif
+    return x64_encode(nonce, sizeof(nonce), false);
+}
