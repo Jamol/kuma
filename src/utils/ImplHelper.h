@@ -22,9 +22,16 @@
 #ifndef __ImplHelper_h__
 #define __ImplHelper_h__
 
+#include <cstddef>
+#include <memory>
 #include <type_traits>
 
 KUMA_NS_BEGIN
+
+namespace impl_helper_detail {
+// Standard-layout stand-in used only to probe the layout of ImplHelper itself.
+struct LayoutProbe { int pad; };
+} // namespace impl_helper_detail
 
 template <typename Impl>
 struct ImplHelper {
@@ -36,8 +43,7 @@ struct ImplHelper {
     ImplHelper(Args&... args)
         : impl(args...)
     {
-        ptr.reset(&impl, [](Impl* p) {
-            auto *ih = reinterpret_cast<ImplHelper*>(p);
+        ptr.reset(&impl, [ih = this](Impl*) {
             delete ih;
         });
     }
@@ -46,8 +52,7 @@ struct ImplHelper {
     ImplHelper(Args&&... args)
         : impl(std::forward<Args>(args)...)
     {
-        ptr.reset(&impl, [](Impl* p) {
-            auto *ih = reinterpret_cast<ImplHelper*>(p);
+        ptr.reset(&impl, [ih = this](Impl*) {
             delete ih;
         });
     }
@@ -69,23 +74,38 @@ struct ImplHelper {
     static void destroy(Impl *pimpl)
     {
         if (pimpl) {
-            auto *ih = reinterpret_cast<ImplHelper*>(pimpl);
-            ih->ptr.reset();
+            self(pimpl)->ptr.reset();
         }
     }
     
     static ImplPtr implPtr(Impl *pimpl)
     {
         if (pimpl) {
-            auto *ih = reinterpret_cast<ImplHelper*>(pimpl);
-            return ih->ptr;
+            return self(pimpl)->ptr;
         }
         return ImplPtr();
     }
 
 private:
+    // The single place that turns Impl* back into ImplHelper*. create() hands out
+    // &ih->impl, so this relies on `impl` being the first member and on ImplHelper
+    // never growing a vptr or a base class; the static_asserts below freeze both.
+    static ImplHelper* self(Impl *pimpl)
+    {
+        return reinterpret_cast<ImplHelper*>(pimpl);
+    }
+
     ~ImplHelper() = default;
 };
+
+// Compile-time guard for the assumption behind create()/self(): the ImplHelper
+// address must equal the address of its `impl` member. 
+static_assert(std::is_standard_layout<ImplHelper<impl_helper_detail::LayoutProbe>>::value,
+              "ImplHelper must stay standard-layout (no virtual functions, no base classes): "
+              "self() recovers ImplHelper from an Impl* by relying on it");
+static_assert(offsetof(ImplHelper<impl_helper_detail::LayoutProbe>, impl) == 0,
+              "impl must stay the first member of ImplHelper: create() returns &ih->impl "
+              "and self() casts that address straight back to ImplHelper*");
 
 KUMA_NS_END
 
