@@ -69,7 +69,7 @@
 using namespace kuma;
 
 AcceptorBase::AcceptorBase(const EventLoopPtr &loop)
-: loop_(loop)
+: SocketHandle(loop)
 {
     KM_SetObjKey("AcceptorBase");
 }
@@ -83,12 +83,7 @@ AcceptorBase::~AcceptorBase()
 
 void AcceptorBase::cleanup()
 {
-    if(INVALID_FD != fd_) {
-        SOCKET_FD fd = fd_;
-        fd_ = INVALID_FD;
-        ::shutdown(fd, 2);
-        unregisterFd(fd, true);
-    }
+    closeFd();
 }
 
 KMError AcceptorBase::listen(const std::string &host, uint16_t port)
@@ -104,8 +99,8 @@ KMError AcceptorBase::listen(const std::string &host, uint16_t port)
     if(kev::km_set_sock_addr(host.c_str(), port, &hints, (struct sockaddr*)&ss_addr, sizeof(ss_addr)) != 0) {
         return KMError::INVALID_PARAM;
     }
-    ss_family_ = ss_addr.ss_family;
-    fd_ = ::socket(ss_addr.ss_family, SOCK_STREAM, 0);
+    sock_family_ = ss_addr.ss_family;
+    fd_ = createFd(ss_addr.ss_family, SOCK_STREAM, 0);
     if(INVALID_FD == fd_) {
         KM_ERRXTRACE("startListen, failed to create socket, err="<<kev::SKUtils::getLastError());
         return KMError::FAILED;
@@ -134,37 +129,6 @@ KMError AcceptorBase::listen(const std::string &host, uint16_t port)
         return KMError::FAILED;
     }
     return KMError::NOERR;
-}
-
-bool AcceptorBase::registerFd(SOCKET_FD fd)
-{
-    auto loop = loop_.lock();
-    if (loop && fd != INVALID_FD) {
-        auto cb = [this](SOCKET_FD, KMEvent ev, void* ol, size_t sz) {
-            ioReady(ev, ol, sz);
-        };
-        registered_ = true;
-        if (loop->registerFd(fd, kEventNetwork, std::move(cb), event_data_) != kev::Result::OK) {
-            registered_ = false;
-        }
-    }
-    return registered_;
-}
-
-void AcceptorBase::unregisterFd(SOCKET_FD fd, bool close_fd)
-{
-    if (registered_) {
-        registered_ = false;
-        auto loop = loop_.lock();
-        if (loop && fd != INVALID_FD) {
-            loop->unregisterFd(fd, close_fd, event_data_);
-            return;
-        }
-    }
-    // uregistered or loop stopped
-    if (close_fd && fd != INVALID_FD) {
-        kev::SKUtils::close(fd);
-    }
 }
 
 void AcceptorBase::setSocketOption()
