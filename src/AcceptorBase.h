@@ -24,11 +24,12 @@
 
 #include "kmdefs.h"
 #include "kmapi.h"
+#include "SocketHandle.h"
 #include "libkev/src/utils/kmobject.h"
 #include "EventLoopImpl.h"
 KUMA_NS_BEGIN
 
-class AcceptorBase : public kev::KMObject
+class AcceptorBase : public SocketHandle, public kev::KMObject
 {
 public:
     using AcceptCallback = TcpListener::AcceptCallback;
@@ -48,39 +49,20 @@ public:
     void setAcceptCallback(AcceptCallback cb) { accept_cb_ = std::move(cb); }
     void setErrorCallback(ErrorCallback cb) { error_cb_ = std::move(cb); }
     
-    SOCKET_FD getSocketFd() const { return fd_; }
-    EventLoopPtr eventLoop() const { return loop_.lock(); }
-    
-protected:
-    virtual bool registerFd(SOCKET_FD fd);
-    virtual void unregisterFd(SOCKET_FD fd, bool close_fd);
-
 protected:
     void setSocketOption();
     virtual void onAccept();
     void onAccept(SOCKET_FD fd);
     void onAccept(SOCKET_FD fd, sockaddr_storage &peer_addr);
     void onClose(KMError err);
+    void ioReady(KMEvent events, void* ol, size_t io_size) override;
     void cleanup();
-    virtual void ioReady(KMEvent events, void* ol, size_t io_size);
     
 protected:
-    SOCKET_FD           fd_{ INVALID_FD };
-    EventLoopWeakPtr    loop_;
-    bool                registered_{ false };
-    uint32_t            flags_{ 0 };
     bool                closed_{ true };
-#ifdef KUMA_OS_WIN
-    ADDRESS_FAMILY
-#else
-    sa_family_t
-#endif
-                        ss_family_ = AF_INET;
     
     AcceptCallback      accept_cb_;
     ErrorCallback       error_cb_;
-
-    kev::IOEventData    event_data_{ nullptr };
 };
 
 KUMA_NS_END

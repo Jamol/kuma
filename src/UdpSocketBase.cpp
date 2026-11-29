@@ -91,7 +91,7 @@ extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs)
 KUMA_NS_END
 
 UdpSocketBase::UdpSocketBase(const EventLoopPtr &loop)
-: loop_(loop)
+: SocketHandle(loop)
 {
     KM_SetObjKey("UdpSocketBase");
 }
@@ -130,18 +130,10 @@ void UdpSocketBase::onSocketReady()
 void UdpSocketBase::cleanup()
 {
     if (INVALID_FD != fd_) {
-        SOCKET_FD fd = fd_;
-        fd_ = INVALID_FD;
-        shutdown(fd, 2);
-        unregisterFd(fd, true);
+        closeFd();
         connected_ = false;
         sock_ready_ = false;
     }
-}
-
-SOCKET_FD UdpSocketBase::createFd(int addr_family, int sock_type, int ipproto)
-{
-    return ::socket(addr_family, sock_type, ipproto);
 }
 
 SOCKET_FD UdpSocketBase::createFd_i(int addr_family, int sock_type, int ipproto)
@@ -301,37 +293,6 @@ KMError UdpSocketBase::connect(const std::string &host, uint16_t port)
         onSocketReady();
     }
     return KMError::NOERR;
-}
-
-bool UdpSocketBase::registerFd(SOCKET_FD fd)
-{
-    auto loop = loop_.lock();
-    if (loop && fd != INVALID_FD) {
-        auto cb = [this](SOCKET_FD, KMEvent ev, void* ol, size_t io_size) {
-            ioReady(ev, ol, io_size);
-        };
-        registered_ = true;
-        if (loop->registerFd(fd, kEventNetwork, std::move(cb), event_data_) != kev::Result::OK) {
-            registered_ = false;
-        }
-    }
-    return registered_;
-}
-
-void UdpSocketBase::unregisterFd(SOCKET_FD fd, bool close_fd)
-{
-    if (registered_) {
-        registered_ = false;
-        auto loop = loop_.lock();
-        if (loop && fd != INVALID_FD) {
-            loop->unregisterFd(fd, close_fd, event_data_);
-            return;
-        }
-    }
-    // uregistered or loop stopped
-    if (close_fd && fd != INVALID_FD) {
-        kev::SKUtils::close(fd);
-    }
 }
 
 void UdpSocketBase::setSocketOption()

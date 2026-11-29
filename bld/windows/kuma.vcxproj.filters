@@ -159,6 +159,9 @@
     <ClCompile Include="..\..\src\TcpSocketBase.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\SocketHandle.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\ssl\SioHandler.cpp">
       <Filter>Source Files\ssl</Filter>
     </ClCompile>
@@ -405,6 +408,9 @@
       <Filter>Header Files\ws</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\TcpSocketBase.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\SocketHandle.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\poll\IOPoll.h">

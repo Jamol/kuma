@@ -214,6 +214,7 @@
     <ClCompile Include="..\..\src\proxy\ProxyConnectionImpl.cpp" />
     <ClCompile Include="..\..\src\proxy\SspiAuthenticator.cpp" />
     <ClCompile Include="..\..\src\TcpSocketBase.cpp" />
+    <ClCompile Include="..\..\src\SocketHandle.cpp" />
     <ClCompile Include="..\..\src\ssl\BioHandler.cpp" />
     <ClCompile Include="..\..\src\ssl\OpenSslLib.cpp" />
     <ClCompile Include="..\..\src\ssl\SioHandler.cpp" />
@@ -306,6 +307,7 @@
     <ClInclude Include="..\..\src\proxy\ProxyConnectionImpl.h" />
     <ClInclude Include="..\..\src\proxy\SspiAuthenticator.h" />
     <ClInclude Include="..\..\src\TcpSocketBase.h" />
+    <ClInclude Include="..\..\src\SocketHandle.h" />
     <ClInclude Include="..\..\src\ssl\BioHandler.h" />
     <ClInclude Include="..\..\src\ssl\OpenSslLib.h" />
     <ClInclude Include="..\..\src\ssl\SioHandler.h" />

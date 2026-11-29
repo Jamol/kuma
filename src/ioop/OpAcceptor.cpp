@@ -44,7 +44,7 @@ OpAcceptor::OpAcceptor(const EventLoopPtr &loop)
 #if defined(KUMA_OS_WIN)
             setsockopt(fd, SOL_SOCKET, SO_UPDATE_ACCEPT_CONTEXT, (char *)&fd_, sizeof(fd_));
 #endif
-            op_ctx_->postAcceptOp(loop_.lock(), fd_, ss_family_);
+            op_ctx_->postAcceptOp(loop_.lock(), fd_, sock_family_);
             AcceptorBase::onAccept(fd, peer_addr);
         }
     });
@@ -52,8 +52,16 @@ OpAcceptor::OpAcceptor(const EventLoopPtr &loop)
 
 OpAcceptor::~OpAcceptor()
 {
+    cleanup();
     op_ctx_.reset();
 }
+
+#if defined(KUMA_OS_WIN)
+SOCKET_FD OpAcceptor::createFd(int addr_family, int sock_type, int sock_proto)
+{
+    return WSASocketW(addr_family, sock_type, sock_proto, NULL, 0, WSA_FLAG_OVERLAPPED);
+}
+#endif
 
 bool OpAcceptor::registerFd(SOCKET_FD fd)
 {
@@ -72,8 +80,8 @@ KMError OpAcceptor::listen(const std::string &host, uint16_t port)
         return ret;
     }
     // post 3 accept ops
-    op_ctx_->postAcceptOp(loop_.lock(), fd_, ss_family_);
-    op_ctx_->postAcceptOp(loop_.lock(), fd_, ss_family_);
-    op_ctx_->postAcceptOp(loop_.lock(), fd_, ss_family_);
+    op_ctx_->postAcceptOp(loop_.lock(), fd_, sock_family_);
+    op_ctx_->postAcceptOp(loop_.lock(), fd_, sock_family_);
+    op_ctx_->postAcceptOp(loop_.lock(), fd_, sock_family_);
     return KMError::NOERR;
 }

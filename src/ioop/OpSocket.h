@@ -47,7 +47,7 @@ public:
 protected:
     KMError connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms) override;
 #if defined(KUMA_OS_WIN)
-    SOCKET_FD createFd(int addr_family) override;
+    SOCKET_FD createFd(int addr_family, int sock_type, int sock_proto) override;
 #endif
     bool registerFd(SOCKET_FD fd) override;
     void unregisterFd(SOCKET_FD fd, bool close_fd) override;

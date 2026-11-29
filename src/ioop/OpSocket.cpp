@@ -54,9 +54,9 @@ OpSocket::~OpSocket()
 }
 
 #if defined(KUMA_OS_WIN)
-SOCKET_FD OpSocket::createFd(int addr_family)
+SOCKET_FD OpSocket::createFd(int addr_family, int sock_type, int sock_proto)
 {
-    return WSASocketW(addr_family, SOCK_STREAM, IPPROTO_IP, NULL, 0, WSA_FLAG_OVERLAPPED);
+    return WSASocketW(addr_family, sock_type, sock_proto, NULL, 0, WSA_FLAG_OVERLAPPED);
 }
 #endif
 
@@ -73,7 +73,7 @@ void OpSocket::unregisterFd(SOCKET_FD fd, bool close_fd)
 KMError OpSocket::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms)
 {
     if (INVALID_FD == fd_) {
-        fd_ = createFd(ss_addr.ss_family);
+        fd_ = createFd(ss_addr.ss_family, SOCK_STREAM, IPPROTO_IP);
         if (INVALID_FD == fd_) {
             KM_ERRXTRACE("connect_i, socket failed, err=" << kev::SKUtils::getLastError());
             return KMError::FAILED;

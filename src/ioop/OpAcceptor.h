@@ -37,6 +37,9 @@ public:
     KMError listen(const std::string &host, uint16_t port) override;
     
 protected:
+#if defined(KUMA_OS_WIN)
+    SOCKET_FD createFd(int addr_family, int sock_type, int sock_proto) override;
+#endif
     bool registerFd(SOCKET_FD fd) override;
     void unregisterFd(SOCKET_FD fd, bool close_fd) override;
 

@@ -45,6 +45,12 @@ IocpAcceptor::~IocpAcceptor()
         kev::SKUtils::close(accept_fd_);
         accept_fd_ = INVALID_FD;
     }
+    cleanup();
+}
+
+SOCKET_FD IocpAcceptor::createFd(int addr_family, int sock_type, int sock_proto)
+{
+    return WSASocketW(addr_family, sock_type, sock_proto, NULL, 0, WSA_FLAG_OVERLAPPED);
 }
 
 bool IocpAcceptor::registerFd(SOCKET_FD fd)
@@ -69,7 +75,7 @@ KMError IocpAcceptor::listen(const std::string &host, uint16_t port)
 
 bool IocpAcceptor::postAcceptOperation()
 {
-    accept_fd_ = WSASocketW(ss_family_, SOCK_STREAM, IPPROTO_IP, NULL, 0, WSA_FLAG_OVERLAPPED);
+    accept_fd_ = createFd(sock_family_, SOCK_STREAM, IPPROTO_IP);
     if (INVALID_FD == accept_fd_) {
         KM_ERRXTRACE("postAcceptOperation, socket failed, err=" << kev::SKUtils::getLastError());
         return false;

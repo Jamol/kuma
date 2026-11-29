@@ -78,7 +78,7 @@ extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs)
 KUMA_NS_END
 
 TcpSocketBase::TcpSocketBase(const EventLoopPtr &loop)
-    : loop_(loop)
+    : SocketHandle(loop)
 {
     KM_SetObjKey("TcpSocketBase");
 }
@@ -97,23 +97,12 @@ void TcpSocketBase::cleanup()
         DnsResolver::get().cancel("", dns_token_);
         dns_token_.reset();
     }
-
-    if (INVALID_FD != fd_) {
-        SOCKET_FD fd = fd_;
-        fd_ = INVALID_FD;
-        shutdown(fd, 2);
-        unregisterFd(fd, true);
-    }
-}
-
-SOCKET_FD TcpSocketBase::createFd(int addr_family)
-{
-    return ::socket(addr_family, SOCK_STREAM, 0);
+    closeFd();
 }
 
 SOCKET_FD TcpSocketBase::createFd_i(int addr_family)
 {
-    auto fd = createFd(addr_family);
+    auto fd = createFd(addr_family, SOCK_STREAM, 0);
     sock_family_ = addr_family;
     return fd;
 }
@@ -266,43 +255,10 @@ KMError TcpSocketBase::attachFd(SOCKET_FD fd)
 KMError TcpSocketBase::detachFd(SOCKET_FD &fd)
 {
     KM_INFOXTRACE("detachFd, fd=" << fd_ << ", state=" << (int)getState());
-    unregisterFd(fd_, false);
-    fd = fd_;
-    fd_ = INVALID_FD;
+    releaseFd(fd);
     cleanup();
     setState(State::CLOSED);
     return KMError::NOERR;
-}
-
-bool TcpSocketBase::registerFd(SOCKET_FD fd)
-{
-    auto loop = loop_.lock();
-    if (loop && fd != INVALID_FD) {
-        auto cb = [this](SOCKET_FD, KMEvent ev, void* ol, size_t io_size) {
-            ioReady(ev, ol, io_size);
-        };
-        registered_ = true;
-        if (loop->registerFd(fd, kEventNetwork, std::move(cb), event_data_) != kev::Result::OK) {
-            registered_ = false;
-        }
-    }
-    return registered_;
-}
-
-void TcpSocketBase::unregisterFd(SOCKET_FD fd, bool close_fd)
-{
-    if (registered_) {
-        registered_ = false;
-        auto loop = loop_.lock();
-        if (loop && fd != INVALID_FD) {
-            loop->unregisterFd(fd, close_fd, event_data_);
-            return;
-        }
-    }
-    // uregistered or loop stopped
-    if (close_fd && fd != INVALID_FD) {
-        kev::SKUtils::close(fd);
-    }
 }
 
 int TcpSocketBase::send(const void *data, size_t length)

@@ -26,23 +26,19 @@
 #include "kmbuffer.h"
 #include "EventLoopImpl.h"
 #include "DnsResolver.h"
+#include "SocketHandle.h"
 #include "libkev/src/utils/kmobject.h"
 #include "libkev/src/utils/DestroyDetector.h"
 
 KUMA_NS_BEGIN
 
-class TcpSocketBase : public kev::KMObject, public kev::DestroyDetector
+class TcpSocketBase : public SocketHandle, public kev::KMObject, public kev::DestroyDetector
 {
 public:
     using EventCallback = std::function<void(KMError)>;
 
-    TcpSocketBase(const EventLoopPtr &loop);
-    TcpSocketBase(const TcpSocketBase&) = delete;
-    TcpSocketBase(TcpSocketBase&& other) = delete;
+    explicit TcpSocketBase(const EventLoopPtr &loop);
     virtual ~TcpSocketBase();
-
-    TcpSocketBase& operator= (const TcpSocketBase&) = delete;
-    TcpSocketBase& operator= (TcpSocketBase&& other) = delete;
 
     KMError bind(const std::string &bind_host, uint16_t bind_port);
     KMError connect(const std::string &host, uint16_t port, EventCallback cb, uint32_t timeout_ms = 0);
@@ -58,9 +54,6 @@ public:
     virtual KMError close();
 
     virtual void notifySendBlocked();
-    SOCKET_FD getSocketFd() const { return fd_; }
-    int getSocketFamily() const { return sock_family_; }
-    EventLoopPtr eventLoop() const { return loop_.lock(); }
     bool isReady() const { return getState() == State::OPEN; }
     bool isConnecting() const
     {
@@ -89,28 +82,20 @@ protected:
     KMError connect_i(const std::string &addr, uint16_t port, uint32_t timeout_ms);
     virtual KMError connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms);
     void cleanup();
-    virtual bool registerFd(SOCKET_FD fd);
-    virtual void unregisterFd(SOCKET_FD fd, bool close_fd);
-    virtual SOCKET_FD createFd(int addr_family);
     virtual void notifySendReady();
 
 protected:
     void onResolved(KMError err, const sockaddr_storage &addr);
 
-    virtual void ioReady(KMEvent events, void *ol, size_t io_size);
+    virtual void ioReady(KMEvent events, void *ol, size_t io_size) override;
     virtual void onConnect(KMError err);
     virtual void onSend(KMError err);
     virtual void onReceive(KMError err);
     virtual void onClose(KMError err);
 
 protected:
-    SOCKET_FD           fd_{ INVALID_FD };
-    int                 sock_family_{ 2/*AF_INET*/ };
-    EventLoopWeakPtr    loop_;
     State               state_{ State::IDLE };
-    bool                registered_{ false };
     DnsResolver::Token  dns_token_;
-    kev::IOEventData    event_data_{ nullptr };
 
     EventCallback       connect_cb_;
     EventCallback       read_cb_;

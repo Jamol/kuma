@@ -24,9 +24,9 @@
 
 #include "kmdefs.h"
 #include "kmapi.h"
+#include "SocketHandle.h"
 #include "libkev/src/utils/kmobject.h"
 #include "libkev/src/utils/DestroyDetector.h"
-#include "EventLoopImpl.h"
 #include <stdint.h>
 #ifdef KUMA_OS_WIN
 # include <Ws2tcpip.h>
@@ -36,12 +36,12 @@
 
 KUMA_NS_BEGIN
 
-class UdpSocketBase : public kev::KMObject, public kev::DestroyDetector
+class UdpSocketBase : public SocketHandle, public kev::KMObject, public kev::DestroyDetector
 {
 public:
     using EventCallback = UdpSocket::EventCallback;
     
-    UdpSocketBase(const EventLoopPtr &loop);
+    explicit UdpSocketBase(const EventLoopPtr &loop);
     virtual ~UdpSocketBase();
     
     virtual KMError init(int addr_family, int sock_type, int ipproto);
@@ -59,10 +59,6 @@ public:
 
     void setReadCallback(EventCallback cb) { read_cb_ = std::move(cb); }
     void setErrorCallback(EventCallback cb) { error_cb_ = std::move(cb); }
-
-    EventLoopPtr eventLoop() const { return loop_.lock(); }
-    SOCKET_FD getSocketFd() const { return fd_; }
-    int getSocketFamily() const { return sock_family_; }
     
 protected:
     void setSocketOption();
@@ -75,22 +71,15 @@ protected:
     void printSocket() const;
     void cleanup();
     SOCKET_FD createFd_i(int addr_family, int sock_type, int ipproto);
-    virtual SOCKET_FD createFd(int addr_family, int sock_type, int ipproto);
-    virtual bool registerFd(SOCKET_FD fd);
-    virtual void unregisterFd(SOCKET_FD fd, bool close_fd);
-    virtual void ioReady(KMEvent events, void *ol, size_t io_size);
+    virtual void ioReady(KMEvent events, void *ol, size_t io_size) override;
 
     virtual void notifySendBlocked();
     virtual void notifySendReady();
     
 protected:
-    SOCKET_FD           fd_{ INVALID_FD };
-    EventLoopWeakPtr    loop_;
-    bool                registered_{ false };
     bool                connected_{ false };
     bool                sock_ready_{ false };
     uint32_t            flags_{ 0 };
-    int                 sock_family_{ 2/*AF_INET*/ };
     int                 sock_type_{ 2/*SOCK_DGRAM*/ };
     int                 sock_proto_{ 0 };
     
@@ -105,8 +94,6 @@ protected:
 
     std::string         host_dest_;
     sockaddr_storage    host_addr_{};
-
-    kev::IOEventData    event_data_{ nullptr };
 };
 
 KUMA_NS_END

@@ -38,6 +38,7 @@ public:
     
 protected:
     void onAccept() override;
+    SOCKET_FD createFd(int addr_family, int sock_type, int sock_proto) override;
     bool registerFd(SOCKET_FD fd) override;
     void unregisterFd(SOCKET_FD fd, bool close_fd) override;
     bool postAcceptOperation();
