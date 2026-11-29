@@ -42,7 +42,7 @@
 #include <mutex>
 
 KUMA_NS_BEGIN
-class SocketBase;
+class TcpSocketBase;
 class HebConnector;
 
 class TcpSocket::Impl : public kev::KMObject
@@ -124,7 +124,7 @@ private:
     EventLoopWeakPtr    loop_;
     EventLoopToken      token_;
     
-    std::unique_ptr<SocketBase> socket_;
+    std::unique_ptr<TcpSocketBase> socket_;
 #ifdef KUMA_HAS_OPENSSL
     uint32_t            ssl_flags_{ SSL_NONE };
     bool                is_bio_handler_ = false;

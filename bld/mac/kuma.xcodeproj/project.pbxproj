@@ -79,7 +79,7 @@
 		1FA44545238B753800C1EC92 /* deflate.c in Sources */ = {isa = PBXBuildFile; fileRef = 1FA44539238B753800C1EC92 /* deflate.c */; };
 		1FA44546238B753800C1EC92 /* crc32.c in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4453A238B753800C1EC92 /* crc32.c */; };
 		1FA44548238B759500C1EC92 /* kuma-Prefix.pch in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44547238B759500C1EC92 /* kuma-Prefix.pch */; };
-		1FA4455F238B770500C1EC92 /* SocketBase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4454A238B770400C1EC92 /* SocketBase.cpp */; };
+		1FA4455F238B770500C1EC92 /* TcpSocketBase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4454A238B770400C1EC92 /* TcpSocketBase.cpp */; };
 		1FA44560238B770500C1EC92 /* EventLoopImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA4454B238B770400C1EC92 /* EventLoopImpl.h */; };
 		1FA44561238B770500C1EC92 /* UdpSocketBase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4454C238B770400C1EC92 /* UdpSocketBase.cpp */; };
 		1FA44562238B770500C1EC92 /* kmapi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4454D238B770400C1EC92 /* kmapi.cpp */; };
@@ -87,7 +87,7 @@
 		1FA44564238B770500C1EC92 /* UdpSocketImpl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA4454F238B770500C1EC92 /* UdpSocketImpl.cpp */; };
 		1FA44566238B770500C1EC92 /* DnsResolver.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44551238B770500C1EC92 /* DnsResolver.h */; };
 		1FA44567238B770500C1EC92 /* AcceptorBase.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44552238B770500C1EC92 /* AcceptorBase.h */; };
-		1FA44568238B770500C1EC92 /* SocketBase.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44553238B770500C1EC92 /* SocketBase.h */; };
+		1FA44568238B770500C1EC92 /* TcpSocketBase.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44553238B770500C1EC92 /* TcpSocketBase.h */; };
 		1FA44569238B770500C1EC92 /* UdpSocketImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44554238B770500C1EC92 /* UdpSocketImpl.h */; };
 		1FA4456A238B770500C1EC92 /* TcpSocketImpl.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44555238B770500C1EC92 /* TcpSocketImpl.h */; };
 		1FA4456B238B770500C1EC92 /* UdpSocketBase.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA44556238B770500C1EC92 /* UdpSocketBase.h */; };
@@ -243,7 +243,7 @@
 		1FA44539238B753800C1EC92 /* deflate.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = deflate.c; sourceTree = "<group>"; };
 		1FA4453A238B753800C1EC92 /* crc32.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = crc32.c; sourceTree = "<group>"; };
 		1FA44547238B759500C1EC92 /* kuma-Prefix.pch */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "kuma-Prefix.pch"; sourceTree = "<group>"; };
-		1FA4454A238B770400C1EC92 /* SocketBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SocketBase.cpp; sourceTree = "<group>"; };
+		1FA4454A238B770400C1EC92 /* TcpSocketBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TcpSocketBase.cpp; sourceTree = "<group>"; };
 		1FA4454B238B770400C1EC92 /* EventLoopImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = EventLoopImpl.h; sourceTree = "<group>"; };
 		1FA4454C238B770400C1EC92 /* UdpSocketBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UdpSocketBase.cpp; sourceTree = "<group>"; };
 		1FA4454D238B770400C1EC92 /* kmapi.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = kmapi.cpp; sourceTree = "<group>"; };
@@ -251,7 +251,7 @@
 		1FA4454F238B770500C1EC92 /* UdpSocketImpl.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = UdpSocketImpl.cpp; sourceTree = "<group>"; };
 		1FA44551238B770500C1EC92 /* DnsResolver.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DnsResolver.h; sourceTree = "<group>"; };
 		1FA44552238B770500C1EC92 /* AcceptorBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = AcceptorBase.h; sourceTree = "<group>"; };
-		1FA44553238B770500C1EC92 /* SocketBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SocketBase.h; sourceTree = "<group>"; };
+		1FA44553238B770500C1EC92 /* TcpSocketBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TcpSocketBase.h; sourceTree = "<group>"; };
 		1FA44554238B770500C1EC92 /* UdpSocketImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UdpSocketImpl.h; sourceTree = "<group>"; };
 		1FA44555238B770500C1EC92 /* TcpSocketImpl.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TcpSocketImpl.h; sourceTree = "<group>"; };
 		1FA44556238B770500C1EC92 /* UdpSocketBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UdpSocketBase.h; sourceTree = "<group>"; };
@@ -366,8 +366,8 @@
 				1FA44551238B770500C1EC92 /* DnsResolver.h */,
 				1FA4454B238B770400C1EC92 /* EventLoopImpl.h */,
 				1FA4454D238B770400C1EC92 /* kmapi.cpp */,
-				1FA4454A238B770400C1EC92 /* SocketBase.cpp */,
-				1FA44553238B770500C1EC92 /* SocketBase.h */,
+				1FA4454A238B770400C1EC92 /* TcpSocketBase.cpp */,
+				1FA44553238B770500C1EC92 /* TcpSocketBase.h */,
 				1FA4454E238B770400C1EC92 /* TcpConnection.cpp */,
 				1FA4455B238B770500C1EC92 /* TcpConnection.h */,
 				1FA4455A238B770500C1EC92 /* TcpListenerImpl.cpp */,
@@ -659,7 +659,7 @@
 				1FA444D4238B735100C1EC92 /* HttpCache.h in Headers */,
 				1FA444A5238B731100C1EC92 /* compr_zlib.h in Headers */,
 				1FA44567238B770500C1EC92 /* AcceptorBase.h in Headers */,
-				1FA44568238B770500C1EC92 /* SocketBase.h in Headers */,
+				1FA44568238B770500C1EC92 /* TcpSocketBase.h in Headers */,
 				1FA445CC238B79EA00C1EC92 /* WSExtension.h in Headers */,
 				AF37A9C1288D2723008583D2 /* utils.h in Headers */,
 				1FA44496238B72EA00C1EC92 /* BasicAuthenticator.h in Headers */,
@@ -781,7 +781,7 @@
 				1FA445AE238B79AD00C1EC92 /* H2ConnectionImpl.cpp in Sources */,
 				1FA444C1238B735100C1EC92 /* HttpHeader.cpp in Sources */,
 				1FA44546238B753800C1EC92 /* crc32.c in Sources */,
-				1FA4455F238B770500C1EC92 /* SocketBase.cpp in Sources */,
+				1FA4455F238B770500C1EC92 /* TcpSocketBase.cpp in Sources */,
 				1FA44545238B753800C1EC92 /* deflate.c in Sources */,
 				1FA444CC238B735100C1EC92 /* HttpRequestImpl.cpp in Sources */,
 				1FA4453F238B753800C1EC92 /* trees.c in Sources */,

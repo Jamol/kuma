@@ -156,7 +156,7 @@
     <ClCompile Include="..\..\src\ssl\BioHandler.cpp">
       <Filter>Source Files\ssl</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\SocketBase.cpp">
+    <ClCompile Include="..\..\src\TcpSocketBase.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\ssl\SioHandler.cpp">
@@ -404,7 +404,7 @@
     <ClInclude Include="..\..\src\ws\WebSocketImpl.h">
       <Filter>Header Files\ws</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\SocketBase.h">
+    <ClInclude Include="..\..\src\TcpSocketBase.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\poll\IOPoll.h">

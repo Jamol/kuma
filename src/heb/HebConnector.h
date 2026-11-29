@@ -24,7 +24,7 @@
 #include "kmdefs.h"
 #include "hebdefs.h"
 #include "EventLoopImpl.h"
-#include "SocketBase.h"
+#include "TcpSocketBase.h"
 #include "DnsResolver.h"
 #include "libkev/src/utils/kmobject.h"
 #include "libkev/src/utils/DestroyDetector.h"
@@ -34,7 +34,7 @@ KUMA_NS_BEGIN
 class HebConnector final : public kev::KMObject, public kev::DestroyDetector
 {
 public:
-    using ConnectCallback = std::function<void(KMError, std::unique_ptr<SocketBase>)>;
+    using ConnectCallback = std::function<void(KMError, std::unique_ptr<TcpSocketBase>)>;
     
     HebConnector(const EventLoopPtr &loop);
     ~HebConnector();
@@ -57,7 +57,7 @@ private:
     std::string         host_;
     uint16_t            port_;
     ConnectCallback     connect_cb_;
-    std::map<std::string, std::unique_ptr<SocketBase>> sockets_;
+    std::map<std::string, std::unique_ptr<TcpSocketBase>> sockets_;
     bool                connecting_ = false;
     DnsResolver::Token  dns_token_;
     std::unique_ptr<Timer::Impl> timer_;

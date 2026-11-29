@@ -9,7 +9,7 @@
 /* Begin PBXBuildFile section */
 		6F27331D1EC75579006E221E /* BioHandler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F2733191EC75579006E221E /* BioHandler.cpp */; };
 		6F27331E1EC75579006E221E /* SioHandler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F27331B1EC75579006E221E /* SioHandler.cpp */; };
-		6F2733211EC755CA006E221E /* SocketBase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F27331F1EC755CA006E221E /* SocketBase.cpp */; };
+		6F2733211EC755CA006E221E /* TcpSocketBase.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F27331F1EC755CA006E221E /* TcpSocketBase.cpp */; };
 		6F2733271EC88875006E221E /* SslHandler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F2733261EC88875006E221E /* SslHandler.cpp */; };
 		6F3730821E2F6AEB00479457 /* HttpMessage.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F3730801E2F6AEB00479457 /* HttpMessage.cpp */; };
 		6F3731F91E37278800479457 /* HttpHeader.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6F3731F71E37278800479457 /* HttpHeader.cpp */; };
@@ -109,8 +109,8 @@
 		6F27331A1EC75579006E221E /* BioHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BioHandler.h; sourceTree = "<group>"; };
 		6F27331B1EC75579006E221E /* SioHandler.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SioHandler.cpp; sourceTree = "<group>"; };
 		6F27331C1EC75579006E221E /* SioHandler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SioHandler.h; sourceTree = "<group>"; };
-		6F27331F1EC755CA006E221E /* SocketBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = SocketBase.cpp; path = ../../src/SocketBase.cpp; sourceTree = "<group>"; };
-		6F2733201EC755CA006E221E /* SocketBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = SocketBase.h; path = ../../src/SocketBase.h; sourceTree = "<group>"; };
+		6F27331F1EC755CA006E221E /* TcpSocketBase.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = TcpSocketBase.cpp; path = ../../src/TcpSocketBase.cpp; sourceTree = "<group>"; };
+		6F2733201EC755CA006E221E /* TcpSocketBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TcpSocketBase.h; path = ../../src/TcpSocketBase.h; sourceTree = "<group>"; };
 		6F2733261EC88875006E221E /* SslHandler.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SslHandler.cpp; sourceTree = "<group>"; };
 		6F3730801E2F6AEB00479457 /* HttpMessage.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = HttpMessage.cpp; sourceTree = "<group>"; };
 		6F3730811E2F6AEB00479457 /* HttpMessage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HttpMessage.h; sourceTree = "<group>"; };
@@ -324,8 +324,8 @@
 				6F87763A1EACEA10002F1165 /* DnsResolver.h */,
 				6F7D5FD61B33EC65000FF2F8 /* EventLoopImpl.h */,
 				6F7D5FD71B33EC65000FF2F8 /* kmapi.cpp */,
-				6F27331F1EC755CA006E221E /* SocketBase.cpp */,
-				6F2733201EC755CA006E221E /* SocketBase.h */,
+				6F27331F1EC755CA006E221E /* TcpSocketBase.cpp */,
+				6F2733201EC755CA006E221E /* TcpSocketBase.h */,
 				6F84E9671D5B016C00AF8E3B /* TcpConnection.cpp */,
 				6F84E9681D5B016C00AF8E3B /* TcpConnection.h */,
 				6F66AC3B1C71B03F00BB37B9 /* TcpListenerImpl.cpp */,
@@ -628,7 +628,7 @@
 				6FD7C47322129C100005DDFF /* uncompr.c in Sources */,
 				6F91F1751D782EF8004A95B9 /* Http1xRequest.cpp in Sources */,
 				6F7D5FEA1B33EC65000FF2F8 /* UdpSocketImpl.cpp in Sources */,
-				6F2733211EC755CA006E221E /* SocketBase.cpp in Sources */,
+				6F2733211EC755CA006E221E /* TcpSocketBase.cpp in Sources */,
 				6FECED041C2138E700310F52 /* Uri.cpp in Sources */,
 				6FD7D0AB2244DE1F0005DDFF /* H2StreamProxy.cpp in Sources */,
 				6F7BBB3D1ED57DF00093BDE3 /* AcceptorBase.cpp in Sources */,

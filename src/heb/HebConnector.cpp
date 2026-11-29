@@ -140,7 +140,7 @@ std::string HebConnector::getNextIp()
 
 void HebConnector::connect(const std::string &ip)
 {
-    auto socket = SocketBase::create(loop_.lock());
+    auto socket = TcpSocketBase::create(loop_.lock());
     auto* s = socket.get();
     sockets_[ip] = std::move(socket);
     s->connect(ip, port_, [this, ip](KMError err) {

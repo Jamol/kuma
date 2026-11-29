@@ -24,12 +24,12 @@
 
 #include "kmdefs.h"
 #include "EventLoopImpl.h"
-#include "SocketBase.h"
+#include "TcpSocketBase.h"
 #include "OpContext.h"
 
 KUMA_NS_BEGIN
 
-class OpSocket : public SocketBase
+class OpSocket : public TcpSocketBase
 {
 public:
     OpSocket(const EventLoopPtr &loop, int max_send_ops);
@@ -79,9 +79,9 @@ protected:
     KMBuffer recv_buf_;
 
 private:
-    using SocketBase::onConnect;
-    using SocketBase::onSend;
-    using SocketBase::onReceive;
+    using TcpSocketBase::onConnect;
+    using TcpSocketBase::onSend;
+    using TcpSocketBase::onReceive;
 };
 
 KUMA_NS_END

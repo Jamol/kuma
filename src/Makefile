@@ -57,7 +57,7 @@ HPACKSRCS = \
 
 SRCS =  \
     AcceptorBase.cpp \
-    SocketBase.cpp \
+    TcpSocketBase.cpp \
     UdpSocketBase.cpp \
     TcpSocketImpl.cpp \
     UdpSocketImpl.cpp \
