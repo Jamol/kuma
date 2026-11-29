@@ -30,7 +30,7 @@
 using namespace kuma;
 
 IocpSocket::IocpSocket(const EventLoopPtr &loop)
-    : SocketBase(loop), IocpBase(IocpWrapper::create())
+    : TcpSocketBase(loop), IocpBase(IocpWrapper::create())
 {
     KM_SetObjKey("IocpSocket");
     //KM_INFOXTRACE("IocpSocket");
@@ -108,7 +108,7 @@ KMError IocpSocket::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_
 
 KMError IocpSocket::attachFd(SOCKET_FD fd)
 {
-    auto ret = SocketBase::attachFd(fd);
+    auto ret = TcpSocketBase::attachFd(fd);
     if (ret == KMError::NOERR) {
         postRecvOperation(fd_);
     }
@@ -120,7 +120,7 @@ KMError IocpSocket::detachFd(SOCKET_FD &fd)
     // cannot cancel the IO safely
     return KMError::NOT_SUPPORTED;
     /*unregisterFd(fd_, false);
-    return SocketBase::detachFd(fd);*/
+    return TcpSocketBase::detachFd(fd);*/
 }
 
 int IocpSocket::send(const void* data, size_t length)
@@ -211,7 +211,7 @@ int IocpSocket::receive(void* data, size_t length)
         }
         return static_cast<int>(bytes_recv);
     }
-    auto ret = SocketBase::receive(ptr + bytes_recv, length - bytes_recv);
+    auto ret = TcpSocketBase::receive(ptr + bytes_recv, length - bytes_recv);
     if (ret >= 0) {
         bytes_recv += ret;
         if (bytes_recv < length) {
@@ -239,7 +239,7 @@ KMError IocpSocket::resume()
         auto loop = eventLoop();
         if (loop) {
             loop->post([this] {
-                SocketBase::onReceive(KMError::NOERR);
+                TcpSocketBase::onReceive(KMError::NOERR);
             });
         }
     }
@@ -252,7 +252,7 @@ void IocpSocket::onConnect(KMError err)
         setsockopt(fd_, SOL_SOCKET, SO_UPDATE_CONNECT_CONTEXT, NULL, 0);
         postRecvOperation(fd_);
     }
-    SocketBase::onConnect(err);
+    TcpSocketBase::onConnect(err);
 }
 
 void IocpSocket::onSend(size_t io_size)
@@ -270,7 +270,7 @@ void IocpSocket::onSend(size_t io_size)
     if (getState() != State::OPEN) {
         KM_WARNXTRACE("onSend, invalid state, state=" << (int)getState() << ", io_size=" << io_size);
     }
-    SocketBase::onSend(KMError::NOERR);
+    TcpSocketBase::onSend(KMError::NOERR);
 }
 
 void IocpSocket::onReceive(size_t io_size)
@@ -290,7 +290,7 @@ void IocpSocket::onReceive(size_t io_size)
     }
     readable_ = recvBuffer().space() == 0;
     if (!paused_) {
-        SocketBase::onReceive(KMError::NOERR);
+        TcpSocketBase::onReceive(KMError::NOERR);
     }
 }
 

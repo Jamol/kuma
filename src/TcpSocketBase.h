@@ -19,8 +19,8 @@
 * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
-#ifndef __SocketBase_H__
-#define __SocketBase_H__
+#ifndef __TcpSocketBase_H__
+#define __TcpSocketBase_H__
 
 #include "kmdefs.h"
 #include "kmbuffer.h"
@@ -31,18 +31,18 @@
 
 KUMA_NS_BEGIN
 
-class SocketBase : public kev::KMObject, public kev::DestroyDetector
+class TcpSocketBase : public kev::KMObject, public kev::DestroyDetector
 {
 public:
     using EventCallback = std::function<void(KMError)>;
 
-    SocketBase(const EventLoopPtr &loop);
-    SocketBase(const SocketBase&) = delete;
-    SocketBase(SocketBase&& other) = delete;
-    virtual ~SocketBase();
+    TcpSocketBase(const EventLoopPtr &loop);
+    TcpSocketBase(const TcpSocketBase&) = delete;
+    TcpSocketBase(TcpSocketBase&& other) = delete;
+    virtual ~TcpSocketBase();
 
-    SocketBase& operator= (const SocketBase&) = delete;
-    SocketBase& operator= (SocketBase&& other) = delete;
+    TcpSocketBase& operator= (const TcpSocketBase&) = delete;
+    TcpSocketBase& operator= (TcpSocketBase&& other) = delete;
 
     KMError bind(const std::string &bind_host, uint16_t bind_port);
     KMError connect(const std::string &host, uint16_t port, EventCallback cb, uint32_t timeout_ms = 0);
@@ -72,7 +72,7 @@ public:
     void setWriteCallback(EventCallback cb) { write_cb_ = std::move(cb); }
     void setErrorCallback(EventCallback cb) { error_cb_ = std::move(cb); }
 
-    static std::unique_ptr<SocketBase> create(const EventLoopPtr &loop);
+    static std::unique_ptr<TcpSocketBase> create(const EventLoopPtr &loop);
 
 protected:
     enum class State {

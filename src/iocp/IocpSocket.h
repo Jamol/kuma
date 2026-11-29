@@ -24,12 +24,12 @@
 
 #include "kmdefs.h"
 #include "EventLoopImpl.h"
-#include "SocketBase.h"
+#include "TcpSocketBase.h"
 #include "IocpBase.h"
 
 KUMA_NS_BEGIN
 
-class IocpSocket : public SocketBase, public IocpBase
+class IocpSocket : public TcpSocketBase, public IocpBase
 {
 public:
     IocpSocket(const EventLoopPtr &loop);

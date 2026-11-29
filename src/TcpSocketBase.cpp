@@ -19,7 +19,7 @@
 * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 */
 
-#include "SocketBase.h"
+#include "TcpSocketBase.h"
 #ifdef KUMA_OS_WIN
 //# include "iocp/IocpSocket.h"
 # include "ioop/OpSocket.h"
@@ -77,20 +77,20 @@ KUMA_NS_BEGIN
 extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs);
 KUMA_NS_END
 
-SocketBase::SocketBase(const EventLoopPtr &loop)
+TcpSocketBase::TcpSocketBase(const EventLoopPtr &loop)
     : loop_(loop)
 {
-    KM_SetObjKey("SocketBase");
+    KM_SetObjKey("TcpSocketBase");
 }
 
-SocketBase::~SocketBase()
+TcpSocketBase::~TcpSocketBase()
 {
     if (getState() != State::CLOSED) {
-        SocketBase::close();
+        TcpSocketBase::close();
     }
 }
 
-void SocketBase::cleanup()
+void TcpSocketBase::cleanup()
 {
     timer_.reset();
     if (!dns_token_.expired()) {
@@ -106,19 +106,19 @@ void SocketBase::cleanup()
     }
 }
 
-SOCKET_FD SocketBase::createFd(int addr_family)
+SOCKET_FD TcpSocketBase::createFd(int addr_family)
 {
     return ::socket(addr_family, SOCK_STREAM, 0);
 }
 
-SOCKET_FD SocketBase::createFd_i(int addr_family)
+SOCKET_FD TcpSocketBase::createFd_i(int addr_family)
 {
     auto fd = createFd(addr_family);
     sock_family_ = addr_family;
     return fd;
 }
 
-KMError SocketBase::bind(const std::string &bind_host, uint16_t bind_port)
+KMError TcpSocketBase::bind(const std::string &bind_host, uint16_t bind_port)
 {
     KM_INFOTRACE("bind, bind_host=" << bind_host << ", bind_port=" << bind_port);
     if (getState() != State::IDLE && getState() != State::CLOSED) {
@@ -149,7 +149,7 @@ KMError SocketBase::bind(const std::string &bind_host, uint16_t bind_port)
     return KMError::NOERR;
 }
 
-KMError SocketBase::connect(const std::string &host, uint16_t port, EventCallback cb, uint32_t timeout_ms)
+KMError TcpSocketBase::connect(const std::string &host, uint16_t port, EventCallback cb, uint32_t timeout_ms)
 {
     KM_INFOXTRACE("connect, host=" << host << ", port=" << port);
     if (getState() != State::IDLE && getState() != State::CLOSED) {
@@ -182,7 +182,7 @@ KMError SocketBase::connect(const std::string &host, uint16_t port, EventCallbac
     return connect_i(host, port, timeout_ms);
 }
 
-KMError SocketBase::connect_i(const std::string &host, uint16_t port, uint32_t timeout_ms)
+KMError TcpSocketBase::connect_i(const std::string &host, uint16_t port, uint32_t timeout_ms)
 {
     sockaddr_storage ss_addr = { 0 };
     struct addrinfo hints = { 0 };
@@ -196,7 +196,7 @@ KMError SocketBase::connect_i(const std::string &host, uint16_t port, uint32_t t
     return connect_i(ss_addr, timeout_ms);
 }
 
-KMError SocketBase::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms)
+KMError TcpSocketBase::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms)
 {
     if (INVALID_FD == fd_) {
         fd_ = createFd_i(ss_addr.ss_family);
@@ -243,7 +243,7 @@ KMError SocketBase::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_
     return KMError::NOERR;
 }
 
-KMError SocketBase::attachFd(SOCKET_FD fd)
+KMError TcpSocketBase::attachFd(SOCKET_FD fd)
 {
     if (getState() != State::IDLE && getState() != State::CLOSED) {
         KM_ERRXTRACE("attachFd, invalid state, fd="<<fd<<", state=" << (int)getState());
@@ -263,7 +263,7 @@ KMError SocketBase::attachFd(SOCKET_FD fd)
     return KMError::NOERR;
 }
 
-KMError SocketBase::detachFd(SOCKET_FD &fd)
+KMError TcpSocketBase::detachFd(SOCKET_FD &fd)
 {
     KM_INFOXTRACE("detachFd, fd=" << fd_ << ", state=" << (int)getState());
     unregisterFd(fd_, false);
@@ -274,7 +274,7 @@ KMError SocketBase::detachFd(SOCKET_FD &fd)
     return KMError::NOERR;
 }
 
-bool SocketBase::registerFd(SOCKET_FD fd)
+bool TcpSocketBase::registerFd(SOCKET_FD fd)
 {
     auto loop = loop_.lock();
     if (loop && fd != INVALID_FD) {
@@ -289,7 +289,7 @@ bool SocketBase::registerFd(SOCKET_FD fd)
     return registered_;
 }
 
-void SocketBase::unregisterFd(SOCKET_FD fd, bool close_fd)
+void TcpSocketBase::unregisterFd(SOCKET_FD fd, bool close_fd)
 {
     if (registered_) {
         registered_ = false;
@@ -305,7 +305,7 @@ void SocketBase::unregisterFd(SOCKET_FD fd, bool close_fd)
     }
 }
 
-int SocketBase::send(const void *data, size_t length)
+int TcpSocketBase::send(const void *data, size_t length)
 {
     if (!isReady()) {
         KM_WARNXTRACE("send, invalid state=" << (int)getState());
@@ -344,7 +344,7 @@ int SocketBase::send(const void *data, size_t length)
     return static_cast<int>(ret);
 }
 
-int SocketBase::send(const iovec *iovs, int count)
+int TcpSocketBase::send(const iovec *iovs, int count)
 {
     if (!isReady()) {
         KM_WARNXTRACE("send 2, invalid state=" << (int)getState());
@@ -391,7 +391,7 @@ int SocketBase::send(const iovec *iovs, int count)
     return static_cast<int>(ret);
 }
 
-int SocketBase::send(const KMBuffer &buf)
+int TcpSocketBase::send(const KMBuffer &buf)
 {
     iovec iovs[5] = { {0} };
     iovec* p_iovs = iovs;
@@ -406,7 +406,7 @@ int SocketBase::send(const KMBuffer &buf)
     return ret;
 }
 
-int SocketBase::receive(void *data, size_t length)
+int TcpSocketBase::receive(void *data, size_t length)
 {
     if (!isReady()) {
         return 0;
@@ -442,7 +442,7 @@ int SocketBase::receive(void *data, size_t length)
     return static_cast<int>(ret);
 }
 
-KMError SocketBase::close()
+KMError TcpSocketBase::close()
 {
     KM_INFOXTRACE("close, state=" << (int)getState());
     if (getState() != State::CLOSED) {
@@ -460,7 +460,7 @@ KMError SocketBase::close()
     return KMError::NOERR;
 }
 
-KMError SocketBase::pause()
+KMError TcpSocketBase::pause()
 {
     auto loop = loop_.lock();
     if (loop && isReady()) {
@@ -469,7 +469,7 @@ KMError SocketBase::pause()
     return KMError::INVALID_STATE;
 }
 
-KMError SocketBase::resume()
+KMError TcpSocketBase::resume()
 {
     auto loop = loop_.lock();
     if (loop && isReady()) {
@@ -478,7 +478,7 @@ KMError SocketBase::resume()
     return KMError::INVALID_STATE;
 }
 
-void SocketBase::setSocketOption()
+void TcpSocketBase::setSocketOption()
 {
     if (INVALID_FD == fd_) {
         return;
@@ -508,7 +508,7 @@ void SocketBase::setSocketOption()
 #endif
 }
 
-void SocketBase::notifySendBlocked()
+void TcpSocketBase::notifySendBlocked()
 {
     auto loop = loop_.lock();
     if (loop && loop->isPollLT()) {
@@ -516,7 +516,7 @@ void SocketBase::notifySendBlocked()
     }
 }
 
-void SocketBase::notifySendReady()
+void TcpSocketBase::notifySendReady()
 {
     auto loop = loop_.lock();
     if (loop && loop->isPollLT() && fd_ != INVALID_FD) {
@@ -524,7 +524,7 @@ void SocketBase::notifySendReady()
     }
 }
 
-void SocketBase::onResolved(KMError err, const sockaddr_storage &addr)
+void TcpSocketBase::onResolved(KMError err, const sockaddr_storage &addr)
 {
     auto loop = loop_.lock();
     if (loop) {
@@ -539,7 +539,7 @@ void SocketBase::onResolved(KMError err, const sockaddr_storage &addr)
     }
 }
 
-void SocketBase::onConnect(KMError err)
+void TcpSocketBase::onConnect(KMError err)
 {
     KM_INFOXTRACE("onConnect, err=" << int(err) << ", state=" << (int)getState());
     timer_.reset();
@@ -554,18 +554,18 @@ void SocketBase::onConnect(KMError err)
     if (connect_cb) connect_cb(err);
 }
 
-void SocketBase::onSend(KMError err)
+void TcpSocketBase::onSend(KMError err)
 {
     notifySendReady();
     if (write_cb_ && isReady()) write_cb_(err);
 }
 
-void SocketBase::onReceive(KMError err)
+void TcpSocketBase::onReceive(KMError err)
 {
     if (read_cb_ && isReady()) read_cb_(err);
 }
 
-void SocketBase::onClose(KMError err)
+void TcpSocketBase::onClose(KMError err)
 {
     KM_INFOXTRACE("onClose, err=" << int(err) << ", state=" << (int)getState());
     cleanup();
@@ -573,7 +573,7 @@ void SocketBase::onClose(KMError err)
     if (error_cb_) error_cb_(err);
 }
 
-void SocketBase::ioReady(KMEvent events, void *ol, size_t io_size)
+void TcpSocketBase::ioReady(KMEvent events, void *ol, size_t io_size)
 {
     switch (getState())
     {
@@ -617,9 +617,9 @@ void SocketBase::ioReady(KMEvent events, void *ol, size_t io_size)
     }
 }
 
-std::unique_ptr<SocketBase> SocketBase::create(const EventLoopPtr &loop)
+std::unique_ptr<TcpSocketBase> TcpSocketBase::create(const EventLoopPtr &loop)
 {
-    std::unique_ptr<SocketBase> socket;
+    std::unique_ptr<TcpSocketBase> socket;
 #ifdef KUMA_OS_WIN
     if (loop->getPollType() == PollType::IOCP) {
         //socket.reset(new IocpSocket(loop));
@@ -633,7 +633,7 @@ std::unique_ptr<SocketBase> SocketBase::create(const EventLoopPtr &loop)
     else
 #endif
     {
-        socket = std::make_unique<SocketBase>(loop);
+        socket = std::make_unique<TcpSocketBase>(loop);
     }
     return socket;
 }

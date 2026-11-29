@@ -69,7 +69,7 @@
 #include "TcpSocketImpl.h"
 #include "libkev/src/utils/utils.h"
 #include "libkev/src/utils/kmtrace.h"
-#include "SocketBase.h"
+#include "TcpSocketBase.h"
 #include "heb/HebConnector.h"
 #include "ssl/BioHandler.h"
 #include "ssl/SioHandler.h"
@@ -210,7 +210,7 @@ KMError TcpSocket::Impl::connect(const std::string &host, uint16_t port, EventCa
             HebConfig config;
             config.timeout_ms = timeout_ms;
             return heb_connector_->start(host, port, config,
-                [this] (KMError err, std::unique_ptr<SocketBase> socket) {
+                [this] (KMError err, std::unique_ptr<TcpSocketBase> socket) {
                     if (socket_) {
                         socket_->close();
                     }
@@ -712,7 +712,7 @@ bool TcpSocket::Impl::createSocket()
     if (!loop) {
         return false;
     }
-    socket_ = SocketBase::create(loop);
+    socket_ = TcpSocketBase::create(loop);
     socket_->setReadCallback([this](KMError err) {
         onReceive(err);
     });

@@ -33,7 +33,7 @@ MY_ZLIB_SRC_FILES := \
 
 LOCAL_SRC_FILES := \
     AcceptorBase.cpp \
-    SocketBase.cpp \
+    TcpSocketBase.cpp \
     UdpSocketBase.cpp \
     TcpSocketImpl.cpp \
     UdpSocketImpl.cpp \

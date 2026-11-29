@@ -31,7 +31,7 @@ const int kMaxPendingRecvOps = 1;
 const size_t kTCPRecvPacketSize = 4 * 1024;
 
 OpSocket::OpSocket(const EventLoopPtr &loop, int max_send_ops)
-    : SocketBase(loop), op_ctx_(OpContext::create(loop))
+    : TcpSocketBase(loop), op_ctx_(OpContext::create(loop))
     , max_pending_send_ops_(max_send_ops)
 {
     KM_SetObjKey("OpSocket");
@@ -114,7 +114,7 @@ KMError OpSocket::connect_i(const sockaddr_storage &ss_addr, uint32_t timeout_ms
 
 KMError OpSocket::attachFd(SOCKET_FD fd)
 {
-    auto ret = SocketBase::attachFd(fd);
+    auto ret = TcpSocketBase::attachFd(fd);
     if (ret == KMError::NOERR) {
         pending_send_bytes_ = 0;
         pending_send_ops_ = 0;
@@ -130,7 +130,7 @@ KMError OpSocket::detachFd(SOCKET_FD &fd)
     // cannot cancel the IO safely
     return KMError::NOT_SUPPORTED;
     /*unregisterFd(fd_, false);
-    return SocketBase::detachFd(fd);*/
+    return TcpSocketBase::detachFd(fd);*/
 }
 
 int OpSocket::send(const void* data, size_t length)
@@ -224,7 +224,7 @@ int OpSocket::receive(void* data, size_t length)
         }
         return static_cast<int>(bytes_recv);
     }
-    auto ret = SocketBase::receive(ptr + bytes_recv, length - bytes_recv);
+    auto ret = TcpSocketBase::receive(ptr + bytes_recv, length - bytes_recv);
     if (ret >= 0) {
         bytes_recv += ret;
         if (bytes_recv < length) {
@@ -277,7 +277,7 @@ void OpSocket::onConnect(int res)
     int bytes = sizeof(seconds);
     auto ret = getsockopt(fd_, SOL_SOCKET, SO_CONNECT_TIME, (char *)&seconds, (PINT)&bytes);
     if (ret != NO_ERROR || seconds == 0xFFFFFFFF) {
-        SocketBase::onConnect(KMError::SOCK_ERROR);
+        TcpSocketBase::onConnect(KMError::SOCK_ERROR);
         return;
     }
     setsockopt(fd_, SOL_SOCKET, SO_UPDATE_CONNECT_CONTEXT, NULL, 0);
@@ -295,7 +295,7 @@ void OpSocket::onConnect(int res)
     KM_INFOXTRACE("onConnect, fd=" << fd_ << ", local_ip=" << local_ip
         << ", local_port=" << local_port << ", state=" << (int)getState() << ", res=" << res);
     
-    SocketBase::onConnect(KMError::NOERR);
+    TcpSocketBase::onConnect(KMError::NOERR);
 }
 
 void OpSocket::onSend(int res)
@@ -322,7 +322,7 @@ void OpSocket::onSend(int res)
     if (send_blocked_ && pending_send_bytes_ < kMinPendingSendBytes &&
         (max_pending_send_ops_ <= 0 || pending_send_ops_ < max_pending_send_ops_)) {
         send_blocked_ = false;
-        SocketBase::onSend(KMError::NOERR);
+        TcpSocketBase::onSend(KMError::NOERR);
     }
 }
 
@@ -349,6 +349,6 @@ void OpSocket::onReceive(int res, const KMBuffer &buf)
     --pending_recv_ops_;
     recv_buf_ = buf;
     if (!paused_) {
-        SocketBase::onReceive(KMError::NOERR);
+        TcpSocketBase::onReceive(KMError::NOERR);
     }
 }
