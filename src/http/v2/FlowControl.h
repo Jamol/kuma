@@ -37,12 +37,15 @@ public:
     FlowControl(uint32_t stream_id, UpdateCallback cb);
     void setLocalWindowStep(uint32_t window_size);
     void setMinLocalWindowSize(uint32_t min_window_size);
-    void updateRemoteWindowSize(long delta);
+    // returns false if the resulting window would exceed 2^31-1 (RFC 7540, 6.9)
+    bool updateRemoteWindowSize(int64_t delta);
     void initLocalWindowSize(uint32_t window_size);
     void initRemoteWindowSize(uint32_t window_size);
     
-    uint32_t localWindowSize();
-    uint32_t remoteWindowSize();
+    int64_t localWindowSize();
+    // the remote window can become negative after the peer lowers
+    // SETTINGS_INITIAL_WINDOW_SIZE (RFC 7540, 6.9.2), so keep it signed
+    int64_t remoteWindowSize();
     
     void bytesSent(size_t bytes);
     void bytesReceived(size_t bytes);
@@ -52,12 +55,12 @@ public:
     
 private:
     uint32_t stream_id_ = 0;
-    size_t local_window_step_ = H2_DEFAULT_WINDOW_SIZE;
-    long local_window_size_ = H2_DEFAULT_WINDOW_SIZE;
-    size_t min_local_window_size_ = 32768;
+    int64_t local_window_step_ = H2_DEFAULT_WINDOW_SIZE;
+    int64_t local_window_size_ = H2_DEFAULT_WINDOW_SIZE;
+    int64_t min_local_window_size_ = 32768;
     size_t bytes_received_ = 0;
     
-    long remote_window_size_ = H2_DEFAULT_WINDOW_SIZE;
+    int64_t remote_window_size_ = H2_DEFAULT_WINDOW_SIZE;
     size_t bytes_sent_ = 0;
     
     UpdateCallback update_cb_;

@@ -48,9 +48,14 @@ void FlowControl::setMinLocalWindowSize(uint32_t min_window_size)
     }
 }
 
-void FlowControl::updateRemoteWindowSize(long delta)
+bool FlowControl::updateRemoteWindowSize(int64_t delta)
 {
-    remote_window_size_ += delta;
+    int64_t window_size = remote_window_size_ + delta;
+    if (window_size > int64_t(H2_MAX_WINDOW_SIZE)) {
+        return false;
+    }
+    remote_window_size_ = window_size;
+    return true;
 }
 
 void FlowControl::initLocalWindowSize(uint32_t window_size)
@@ -63,21 +68,21 @@ void FlowControl::initRemoteWindowSize(uint32_t window_size)
     remote_window_size_ = window_size;
 }
 
-uint32_t FlowControl::localWindowSize()
+int64_t FlowControl::localWindowSize()
 {
-    return local_window_size_>0 ? uint32_t(local_window_size_) : 0;
+    return local_window_size_;
 }
 
-uint32_t FlowControl::remoteWindowSize()
+int64_t FlowControl::remoteWindowSize()
 {
-    return remote_window_size_>0 ? uint32_t(remote_window_size_) : 0;
+    return remote_window_size_;
 }
 
 void FlowControl::bytesSent(size_t bytes)
 {
     bytes_sent_ += bytes;
-    remote_window_size_ -= (long)bytes;
-    if (remote_window_size_ <= 0 && bytes + remote_window_size_ > 0) {
+    remote_window_size_ -= int64_t(bytes);
+    if (remote_window_size_ <= 0 && int64_t(bytes) + remote_window_size_ > 0) {
         //KM_INFOTRACE("FlowControl::bytesSent, streamId="<<streamId_<<", bytesSent="<<bytesSent_<<", window="<<remoteWindowSize_);
     }
 }
@@ -85,10 +90,10 @@ void FlowControl::bytesSent(size_t bytes)
 void FlowControl::bytesReceived(size_t bytes)
 {
     bytes_received_ += bytes;
-    local_window_size_ -= (long)bytes;
-    if (local_window_size_ < long(min_local_window_size_)) {
-        auto delta = local_window_step_ - local_window_size_;
-        local_window_size_ += (long)delta;
+    local_window_size_ -= (int64_t)bytes;
+    if (local_window_size_ < min_local_window_size_) {
+        int64_t delta = local_window_step_ - local_window_size_;
+        local_window_size_ += delta;
         if (update_cb_) {
             update_cb_(uint32_t(delta));
         }

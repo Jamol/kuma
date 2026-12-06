@@ -81,7 +81,7 @@ public:
     void removeStream(uint32_t stream_id);
     void removePushClient(uint32_t push_id);
     
-    uint32_t remoteWindowSize() { return flow_ctrl_.remoteWindowSize(); }
+    int64_t remoteWindowSize() { return flow_ctrl_.remoteWindowSize(); }
     void appendBlockedStream(uint32_t stream_id);
     
     void onLoopActivity(kev::LoopActivity acti);
@@ -152,7 +152,7 @@ private:
     bool isControlFrame(H2Frame *frame);
     
     bool applySettings(const ParamVector &params);
-    void updateInitialWindowSize(uint32_t ws);
+    bool updateInitialWindowSize(uint32_t ws);
     void sendGoaway(H2Error err);
     
     void notifyListeners(KMError err);

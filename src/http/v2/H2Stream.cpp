@@ -96,18 +96,21 @@ int H2Stream::sendData(const void *data, size_t len, bool end_stream)
     if (write_blocked_) {
         return 0;
     }
-    size_t stream_window_size = flow_ctrl_.remoteWindowSize();
-    size_t conn_window_size = conn_->remoteWindowSize();
-    size_t window_size = std::min<size_t>(stream_window_size, conn_window_size);
-    if (0 == window_size && (!end_stream || len != 0)) {
+    // the window is signed: it can be negative when the peer lowers
+    // SETTINGS_INITIAL_WINDOW_SIZE (RFC 7540, 6.9.2), and a negative window
+    // must be treated as "no credit" rather than converted to a huge size_t
+    int64_t stream_window_size = flow_ctrl_.remoteWindowSize();
+    int64_t conn_window_size = conn_->remoteWindowSize();
+    int64_t window_size = std::min(stream_window_size, conn_window_size);
+    if (window_size <= 0 && (!end_stream || len != 0)) {
         write_blocked_ = true;
         KM_INFOXTRACE("sendData, remote window 0, cws="<<conn_window_size<<", sws="<<stream_window_size);
-        if (conn_window_size == 0) {
+        if (conn_window_size <= 0) {
             conn_->appendBlockedStream(stream_id_);
         }
         return 0;
     }
-    size_t send_len = std::min<size_t>(window_size, len);
+    size_t send_len = window_size > 0 ? std::min<size_t>(size_t(window_size), len) : 0;
     DataFrame frame;
     frame.setStreamId(getStreamId());
     if (end_stream) {
@@ -143,18 +146,18 @@ int H2Stream::sendData(const KMBuffer &buf, bool end_stream)
         return 0;
     }
     auto buf_len = buf.chainLength();
-    size_t stream_window_size = flow_ctrl_.remoteWindowSize();
-    size_t conn_window_size = conn_->remoteWindowSize();
-    size_t window_size = std::min<size_t>(stream_window_size, conn_window_size);
-    if (0 == window_size && (!end_stream || buf_len != 0)) {
+    int64_t stream_window_size = flow_ctrl_.remoteWindowSize();
+    int64_t conn_window_size = conn_->remoteWindowSize();
+    int64_t window_size = std::min(stream_window_size, conn_window_size);
+    if (window_size <= 0 && (!end_stream || buf_len != 0)) {
         write_blocked_ = true;
         KM_INFOXTRACE("sendData, remote window 0, cws="<<conn_window_size<<", sws="<<stream_window_size);
-        if (conn_window_size == 0) {
+        if (conn_window_size <= 0) {
             conn_->appendBlockedStream(stream_id_);
         }
         return 0;
     }
-    size_t send_len = window_size < buf_len ? window_size : buf_len;
+    size_t send_len = window_size > 0 ? std::min<size_t>(size_t(window_size), buf_len) : 0;
     DataFrame frame;
     frame.setStreamId(getStreamId());
     if (end_stream) {
@@ -314,7 +317,10 @@ bool H2Stream::handleDataFrame(DataFrame *frame)
         KM_INFOXTRACE("handleDataFrame, END_STREAM received");
         endStreamReceived();
     }
-    flow_ctrl_.bytesReceived(frame->size());
+    // RFC 7540, 6.9.1: the whole DATA payload is flow controlled, including
+    // the Pad Length field and the padding itself, so account the frame
+    // length rather than frame->size() (which already excludes both).
+    flow_ctrl_.bytesReceived(frame->getPayloadLength());
     if (data_cb_) {
         KMBuffer buf(frame->data(), frame->size(), frame->size());
         data_cb_(buf, end_stream);
@@ -410,8 +416,14 @@ bool H2Stream::handleWindowUpdateFrame(WindowUpdateFrame *frame)
         streamError(H2Error::PROTOCOL_ERROR);
         return false;
     }
-    bool need_on_write = 0 == flow_ctrl_.remoteWindowSize();
-    flow_ctrl_.updateRemoteWindowSize(frame->getWindowSizeIncrement());
+    // window may be negative (RFC 7540, 6.9.2), only a fully restored window
+    // can resume writing
+    bool need_on_write = flow_ctrl_.remoteWindowSize() <= 0;
+    if (!flow_ctrl_.updateRemoteWindowSize(frame->getWindowSizeIncrement())) {
+        // RFC 7540, 6.9: a flow-control window must not exceed 2^31-1
+        streamError(H2Error::FLOW_CONTROL_ERROR);
+        return false;
+    }
     if (need_on_write && getState() != State::IDLE && flow_ctrl_.remoteWindowSize() > 0) {
         onWrite();
     }
@@ -452,9 +464,17 @@ bool H2Stream::handleContinuationFrame(ContinuationFrame *frame)
     return true;
 }
 
-void H2Stream::updateRemoteWindowSize(long delta)
+bool H2Stream::updateRemoteWindowSize(int64_t delta)
 {
-    flow_ctrl_.updateRemoteWindowSize(delta);
+    int64_t before = flow_ctrl_.remoteWindowSize();
+    if (!flow_ctrl_.updateRemoteWindowSize(delta)) {
+        return false;
+    }
+    // RFC 7540, 6.9.2: a SETTINGS change can hand credit back to a blocked sender
+    if (before <= 0 && flow_ctrl_.remoteWindowSize() > 0 && write_blocked_) {
+        onWrite();
+    }
+    return true;
 }
 
 bool H2Stream::verifyFrame(H2Frame *frame)

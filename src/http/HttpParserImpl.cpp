@@ -34,6 +34,56 @@ namespace {
 #define CR  '\r'
 #define LF  '\n'
 #define MAX_HTTP_HEADER_SIZE	2*1024*1024 // 2 MB
+#define MAX_HTTP_CHUNK_SIZE		(1024*1024*1024) // 1 GB, a single bigger chunk is treated as an attack
+
+int hexValue(char c)
+{
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    return -1;
+}
+
+// RFC 9112, 7.1.1: chunk = chunk-size [ chunk-ext ] CRLF
+// chunk-size = 1*HEXDIG, chunk-ext = *( BWS ";" BWS chunk-ext-name ... )
+// chunk-ext is ignored, but the BWS before the ';' must be tolerated
+bool parseChunkSize(const char *line, const char *line_end, size_t &size)
+{
+    const char *p = line;
+    size_t val = 0;
+    bool has_digit = false;
+    for (; p < line_end; ++p) {
+        int digit = hexValue(*p);
+        if (digit < 0) {
+            break;
+        }
+        has_digit = true;
+        val = val * 16 + size_t(digit);
+        if (val > size_t(MAX_HTTP_CHUNK_SIZE)) {
+            return false;
+        }
+    }
+    if (!has_digit) {
+        return false;
+    }
+    // BWS is "bad whitespace": a sender must not generate it, but a recipient
+    // must be able to parse and ignore it, so skip OWS before the chunk-ext
+    const char *q = p;
+    while (q < line_end && (*q == ' ' || *q == '\t')) {
+        ++q;
+    }
+    if (q < line_end && *q != ';') {
+        return false;
+    }
+    size = val;
+    return true;
+}
 
 }
 
@@ -475,7 +525,13 @@ HttpParser::Impl::ParseState HttpParser::Impl::parseChunk(const char*& cur_pos, 
                 }
                 str.append(p_line, p_end);
                 // need not parse chunk extension
-                chunk_size_ = strtol(str.c_str(), NULL, 16);
+                size_t chunk_size = 0;
+                if(!parseChunkSize(str.data(), str.data() + str.size(), chunk_size)) {
+                    KM_ERRTRACE("HttpParser::parseChunk, invalid chunk size: " << str.substr(0, 32));
+                    read_state_ = HTTP_READ_ERROR;
+                    return PARSE_STATE_ERROR;
+                }
+                chunk_size_ = chunk_size;
                 //KM_INFOTRACE("HttpParser::parseChunk, chunk_size="<<chunk_size_);
                 if(0 == chunk_size_)
                 {// chunk completed

@@ -76,7 +76,7 @@ public:
     bool handleContinuationFrame(ContinuationFrame *frame);
     void onWrite();
     void onError(int err);
-    void updateRemoteWindowSize(long delta);
+    bool updateRemoteWindowSize(int64_t delta);
     void streamError(H2Error err);
 
     EventLoopPtr eventLoop() const { return loop_.lock(); }

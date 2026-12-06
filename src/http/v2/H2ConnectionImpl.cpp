@@ -144,7 +144,7 @@ KMError H2ConnectionImpl::connect_i(const std::string &host, uint16_t port)
 
 KMError H2ConnectionImpl::attachFd(SOCKET_FD fd, const KMBuffer *init_buf)
 {
-    if (getState() != State::IDLE || getState() != State::CLOSED) {
+    if (getState() != State::IDLE && getState() != State::CLOSED) {
         return KMError::INVALID_STATE;
     }
     setupH2Handshake();
@@ -160,7 +160,7 @@ KMError H2ConnectionImpl::attachFd(SOCKET_FD fd, const KMBuffer *init_buf)
 
 KMError H2ConnectionImpl::attachSocket(TcpSocket::Impl&& tcp, HttpParser::Impl&& parser, const KMBuffer *init_buf)
 {
-    if (getState() != State::IDLE || getState() != State::CLOSED) {
+    if (getState() != State::IDLE && getState() != State::CLOSED) {
         return KMError::INVALID_STATE;
     }
     KM_ASSERT(parser.isRequest());
@@ -229,7 +229,10 @@ KMError H2ConnectionImpl::sendH2Frame(H2Frame *frame)
         auto *headers = dynamic_cast<HeadersFrame*>(frame);
         return sendHeadersFrame(headers);
     } else if (frame->type() == H2FrameType::DATA) {
-        if (flow_ctrl_.remoteWindowSize() < frame->getPayloadLength()) {
+        // remoteWindowSize() is signed: it can be negative after the peer
+        // lowers SETTINGS_INITIAL_WINDOW_SIZE, and a negative window must
+        // block the frame just like a zero one (RFC 7540, 6.9.2)
+        if (flow_ctrl_.remoteWindowSize() < int64_t(frame->getPayloadLength())) {
             KM_INFOXTRACE("sendH2Frame, BUFFER_TOO_SMALL, win="<<flow_ctrl_.remoteWindowSize()<<", len="<<frame->getPayloadLength());
             appendBlockedStream(frame->getStreamId());
             return KMError::BUFFER_TOO_SMALL;
@@ -531,26 +534,27 @@ bool H2ConnectionImpl::handleGoawayFrame(GoawayFrame *frame)
 bool H2ConnectionImpl::handleWindowUpdateFrame(WindowUpdateFrame *frame)
 {
     if (frame->getWindowSizeIncrement() == 0) {
-        // RFC 7540, 6.9
-        streamError(frame->getStreamId(), H2Error::PROTOCOL_ERROR);
-        return false;
-    }
-    if (flow_ctrl_.remoteWindowSize() + frame->getWindowSizeIncrement() > H2_MAX_WINDOW_SIZE) {
+        // RFC 7540, 6.9: a zero increment is a connection error on stream 0 and
+        // a stream error otherwise. streamError(0) would emit RST_STREAM for
+        // stream 0, which is itself a protocol violation.
         if (frame->getStreamId() == 0) {
-            connectionError(H2Error::FLOW_CONTROL_ERROR);
+            connectionError(H2Error::PROTOCOL_ERROR);
         } else {
-            streamError(frame->getStreamId(), H2Error::FLOW_CONTROL_ERROR);
+            streamError(frame->getStreamId(), H2Error::PROTOCOL_ERROR);
         }
         return false;
     }
     if (frame->getStreamId() == 0) {
         KM_INFOXTRACE("handleWindowUpdateFrame, streamId="<<frame->getStreamId()<<", delta=" << frame->getWindowSizeIncrement()<<", window="<<flow_ctrl_.remoteWindowSize());
-        if (frame->getWindowSizeIncrement() == 0) {
-            connectionError(H2Error::PROTOCOL_ERROR);
+        // The connection window aggregates every stream, so only an increment
+        // for stream 0 may be validated against it. A stream-level increment
+        // must be checked against that stream's own window (H2Stream).
+        // RFC 7540, 6.9
+        bool need_notify = !blocked_streams_.empty();
+        if (!flow_ctrl_.updateRemoteWindowSize(frame->getWindowSizeIncrement())) {
+            connectionError(H2Error::FLOW_CONTROL_ERROR);
             return false;
         }
-        bool need_notify = !blocked_streams_.empty();
-        flow_ctrl_.updateRemoteWindowSize(frame->getWindowSizeIncrement());
         if (need_notify && flow_ctrl_.remoteWindowSize() > 0) {
             notifyBlockedStreams();
         }
@@ -836,7 +840,7 @@ void H2ConnectionImpl::appendBlockedStream(uint32_t stream_id)
 
 void H2ConnectionImpl::notifyBlockedStreams()
 {
-    if (!tcp_conn_.sendBufferEmpty() || remoteWindowSize() == 0) {
+    if (!tcp_conn_.sendBufferEmpty() || remoteWindowSize() <= 0) {
         return;
     }
     auto streams = std::move(blocked_streams_);
@@ -894,8 +898,9 @@ bool H2ConnectionImpl::async(EventLoop::Task task, EventLoopToken *token)
 
 void H2ConnectionImpl::setupH2Handshake()
 {
+    int64_t lws = flow_ctrl_.localWindowSize();
     handshake_.reset(new H2Handshake());
-    handshake_->setLocalWindowSize(flow_ctrl_.localWindowSize());
+    handshake_->setLocalWindowSize(uint32_t(lws > 0 ? lws : 0));
     handshake_->setHandshakeSender([this] (KMBuffer &buf) {
         return sendData(buf);
     });
@@ -989,7 +994,11 @@ bool H2ConnectionImpl::applySettings(const ParamVector &params)
                     connectionError(H2Error::FLOW_CONTROL_ERROR);
                     return false;
                 }
-                updateInitialWindowSize(kv.second);
+                if (!updateInitialWindowSize(kv.second)) {
+                    // RFC 7540, 6.9.2: a change must not push any window above 2^31-1
+                    connectionError(H2Error::FLOW_CONTROL_ERROR);
+                    return false;
+                }
                 break;
             case MAX_FRAME_SIZE:
                 if (kv.second < H2_DEFAULT_FRAME_SIZE || kv.second > H2_MAX_FRAME_SIZE) {
@@ -1016,18 +1025,21 @@ bool H2ConnectionImpl::applySettings(const ParamVector &params)
     return true;
 }
 
-void H2ConnectionImpl::updateInitialWindowSize(uint32_t ws)
+bool H2ConnectionImpl::updateInitialWindowSize(uint32_t ws)
 {
-    if (ws != init_remote_window_size_) {
-        long delta = int32_t(ws - init_remote_window_size_);
-        init_remote_window_size_ = ws;
-        for (auto it : streams_) {
-            it.second->updateRemoteWindowSize(delta);
-        }
-        for (auto it : promised_streams_) {
-            it.second->updateRemoteWindowSize(delta);
-        }
+    if (ws == init_remote_window_size_) {
+        return true;
     }
+    int64_t delta = int64_t(ws) - int64_t(init_remote_window_size_);
+    init_remote_window_size_ = ws;
+    bool ok = true;
+    for (auto &it : streams_) {
+        ok = it.second->updateRemoteWindowSize(delta) && ok;
+    }
+    for (auto &it : promised_streams_) {
+        ok = it.second->updateRemoteWindowSize(delta) && ok;
+    }
+    return ok;
 }
 
 void H2ConnectionImpl::sendGoaway(H2Error err)

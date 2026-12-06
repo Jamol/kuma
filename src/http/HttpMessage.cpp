@@ -21,9 +21,36 @@
 
 #include "HttpMessage.h"
 
-#include <sstream>
-
 using namespace kuma;
+
+namespace {
+
+// size of the stack buffer holding a chunk header: 2 hex digits per byte of
+// the size plus the trailing CRLF
+const size_t CHUNK_HEADER_BUF_SIZE = sizeof(size_t) * 2 + 2;
+
+// writes "<size in hex>CRLF" into buf, returns the number of bytes written.
+// This is on the hot path of every chunked send; it used to build a
+// std::stringstream for each chunk, which allocates and pulls in the locale.
+size_t formatChunkHeader(size_t size, char *buf)
+{
+    static const char hex_digits[] = "0123456789abcdef";
+    char digits[sizeof(size_t) * 2];
+    size_t n = 0;
+    do {
+        digits[n++] = hex_digits[size & 0xf];
+        size >>= 4;
+    } while (size != 0);
+    char *p = buf;
+    while (n > 0) {
+        *p++ = digits[--n];
+    }
+    *p++ = '\r';
+    *p++ = '\n';
+    return size_t(p - buf);
+}
+
+} // namespace
 
 
 int HttpMessage::sendData(const void* data, size_t len)
@@ -89,14 +116,11 @@ int HttpMessage::sendChunk(const void* data, size_t len)
         }
         return ret;
     } else {
-        std::stringstream ss;
-        ss << std::hex << len;
-        std::string str;
-        ss >> str;
-        str += "\r\n";
+        char hdr_buf[CHUNK_HEADER_BUF_SIZE];
+        size_t hdr_len = formatChunkHeader(len, hdr_buf);
         iovec iovs[3];
-        iovs[0].iov_base = (char*)str.c_str();
-        iovs[0].iov_len = static_cast<decltype(iovs[0].iov_len)>(str.length());
+        iovs[0].iov_base = hdr_buf;
+        iovs[0].iov_len = static_cast<decltype(iovs[0].iov_len)>(hdr_len);
         iovs[1].iov_base = (char*)data;
         iovs[1].iov_len = static_cast<decltype(iovs[1].iov_len)>(len);
         iovs[2].iov_base = (char*)"\r\n";
@@ -122,12 +146,11 @@ int HttpMessage::sendChunk(const KMBuffer &buf)
         }
         return ret;
     } else {
-        std::stringstream ss;
-        ss << std::hex << buf_len;
-        std::string str;
-        ss >> str;
-        str += "\r\n";
-        KMBuffer hdr(str.c_str(), str.size(), str.size());
+        char hdr_buf[CHUNK_HEADER_BUF_SIZE];
+        size_t hdr_len = formatChunkHeader(buf_len, hdr_buf);
+        // hdr_buf is not owned by the KMBuffer, bsender_ copies it out before
+        // returning (the same lifetime the std::string had here)
+        KMBuffer hdr(hdr_buf, hdr_len, hdr_len);
         
         // temporary link to hdr
         hdr.append(const_cast<KMBuffer*>(&buf));
