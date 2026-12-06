@@ -1,4 +1,4 @@
-/* Copyright (c) 2014-2017, Fengping Bao <jamol@live.com>
+/* Copyright (c) 2014-2026, Fengping Bao <jamol@live.com>
 *
 * Permission is hereby granted, free of charge, to any person obtaining a copy
 * of this software and associated documentation files (the "Software"), to deal
@@ -20,6 +20,7 @@
 */
 
 #include "TcpSocketBase.h"
+#include "IovList.h"
 #ifdef KUMA_OS_WIN
 //# include "iocp/IocpSocket.h"
 # include "ioop/OpSocket.h"
@@ -72,10 +73,6 @@
 #endif
 
 using namespace kuma;
-
-KUMA_NS_BEGIN
-extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs);
-KUMA_NS_END
 
 TcpSocketBase::TcpSocketBase(const EventLoopPtr &loop)
     : SocketHandle(loop)
@@ -349,17 +346,11 @@ int TcpSocketBase::send(const iovec *iovs, int count)
 
 int TcpSocketBase::send(const KMBuffer &buf)
 {
-    iovec iovs[5] = { {0} };
-    iovec* p_iovs = iovs;
-    int count = to_iovecs(buf, iovs, ARRAY_SIZE(iovs), &p_iovs);
-    if (count <= 0) {
+    IovList iovs;
+    if (iovs.fromBuffer(buf) <= 0) {
         return 0;
     }
-    auto ret = send(p_iovs, count);
-    if (p_iovs != iovs) {
-        delete[] p_iovs;
-    }
-    return ret;
+    return send(iovs.data(), iovs.size());
 }
 
 int TcpSocketBase::receive(void *data, size_t length)
@@ -593,33 +584,3 @@ std::unique_ptr<TcpSocketBase> TcpSocketBase::create(const EventLoopPtr &loop)
     }
     return socket;
 }
-
-KUMA_NS_BEGIN
-
-int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs)
-{
-    iovec* p_iovs = iovs;
-    int count = 0;
-    for (auto it = buf.begin(); it != buf.end(); ++it) {
-        if (it->length() == 0) {
-            continue;
-        }
-        if (count >= sz) {
-            int total = count;
-            for (auto it1 = it; it1 != buf.end(); ++it1) {
-                ++total;
-            }
-            p_iovs = new iovec[total];
-            memcpy(p_iovs, iovs, sizeof(iovs[0])*count);
-            sz = total;
-            *new_iovs = p_iovs;
-        }
-        p_iovs[count].iov_base = static_cast<char*>(it->readPtr());
-        p_iovs[count].iov_len = static_cast<decltype(iovs[0].iov_len)>(it->length());
-        ++count;
-    }
-
-    return count;
-}
-
-KUMA_NS_END

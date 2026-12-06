@@ -1,4 +1,4 @@
-/* Copyright (c) 2014-2017, Fengping Bao <jamol@live.com>
+/* Copyright (c) 2014-2026, Fengping Bao <jamol@live.com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -167,19 +167,19 @@ KMError AcceptorBase::close()
 
 void AcceptorBase::onAccept()
 {
-    SOCKET_FD fd = INVALID_FD;
+    SOCKET_FD client_fd = INVALID_FD;
     auto loop = loop_.lock();
     sockaddr_storage ss_addr = { 0 };
     while(!closed_ && loop && !loop->stopped()) {
         socklen_t ss_len = sizeof(ss_addr);
-        fd = ::accept(fd_, (sockaddr*)&ss_addr, &ss_len);
-        if(INVALID_FD == fd) {
+        client_fd = ::accept(fd_, (sockaddr*)&ss_addr, &ss_len);
+        if(INVALID_FD == client_fd) {
             if (EINTR == errno) {
                 continue;
             }
             return ;
         }
-        onAccept(fd, ss_addr);
+        onAccept(client_fd, ss_addr);
     }
 }
 

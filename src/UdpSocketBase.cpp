@@ -1,4 +1,4 @@
-/* Copyright (c) 2014-2025, Fengping Bao <jamol@live.com>
+/* Copyright (c) 2014-2026, Fengping Bao <jamol@live.com>
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -72,6 +72,7 @@
 
 #include "EventLoopImpl.h"
 #include "UdpSocketBase.h"
+#include "IovList.h"
 #include "libkev/src/utils/utils.h"
 #include "libkev/src/utils/kmtrace.h"
 #include "libkev/src/utils/skutils.h"
@@ -85,10 +86,6 @@
 KUMA_NS_USING
 
 static bool getSockAddr(const std::string &host, uint16_t port, sockaddr_storage &ss_addr);
-
-KUMA_NS_BEGIN
-extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs);
-KUMA_NS_END
 
 UdpSocketBase::UdpSocketBase(const EventLoopPtr &loop)
 : SocketHandle(loop)
@@ -599,17 +596,11 @@ int UdpSocketBase::send(const iovec *iovs, int count, const std::string &host, u
 
 int UdpSocketBase::send(const KMBuffer &buf, const std::string &host, uint16_t port)
 {
-    iovec iovs[5] = { {0} };
-    iovec* p_iovs = iovs;
-    int count = to_iovecs(buf, iovs, ARRAY_SIZE(iovs), &p_iovs);
-    if (count <= 0) {
+    IovList iovs;
+    if (iovs.fromBuffer(buf) <= 0) {
         return 0;
     }
-    auto ret = send(iovs, count, host, port);
-    if (p_iovs != iovs) {
-        delete[] p_iovs;
-    }
-    return ret;
+    return send(iovs.data(), iovs.size(), host, port);
 }
 
 int UdpSocketBase::receive(void *data, size_t length, char *ip, size_t ip_len, uint16_t &port)

@@ -24,6 +24,7 @@
 #include "libkev/src/utils/kmilist.h"
 #include "libkev/include/kevops.h"
 #include "EventLoopImpl.h"
+#include "IovList.h"
 
 #if defined(KUMA_OS_WIN)
 # include <MSWSock.h>
@@ -36,8 +37,6 @@ using kev::OpCode;
 KUMA_NS_BEGIN
 
 const size_t kUDPRecvPacketSize = 64 * 1024;
-
-extern int to_iovecs(const KMBuffer &buf, iovec* iovs, int sz, iovec** new_iovs);
 
 class OpContext;
 
@@ -89,32 +88,18 @@ struct SendOp : public OpBase
 {
     SOCKET_FD       fd{ INVALID_FD };
     KMBuffer        buf;
-    iovec           iovs[3];
-    iovec*          p_iovs{ nullptr };
-    int             n_iovs{ 0 };
+    IovList         iovs;
 #if defined(KUMA_OS_LINUX)
     bool            poll_out{ false };
     size_t          bytes_sent{ 0 };
 #endif
-
-    ~SendOp()
-    {
-        if (p_iovs && p_iovs != iovs) {
-            delete[] p_iovs;
-        }
-    }
 
     void prepare(OpCode oc, SOCKET_FD fd, OpContext* ctx)
     {
         this->fd = fd;
         this->oc = oc;
         this->ctx = ctx;
-        if (p_iovs && p_iovs != iovs) {
-            delete[] p_iovs;
-            p_iovs = nullptr;
-        }
-        p_iovs = iovs;
-        n_iovs = to_iovecs(buf, iovs, ARRAY_SIZE(iovs), &p_iovs);
+        iovs.fromBuffer(buf);
 #if defined(KUMA_OS_LINUX)
         poll_out = false;
         bytes_sent = 0;
@@ -153,30 +138,16 @@ struct SendMsgOp : public OpBase
     msghdr          msg;
 #endif
     sockaddr_storage addr;
-    iovec           iovs[3];
-    iovec*          p_iovs{ nullptr };
-    int             n_iovs{ 0 };
-
-    ~SendMsgOp()
-    {
-        if (p_iovs && p_iovs != iovs) {
-            delete[] p_iovs;
-        }
-    }
+    IovList         iovs;
 
     void prepare(OpCode oc, OpContext* ctx, const sockaddr_storage *addr, int flags)
     {
         this->oc = oc;
         this->ctx = ctx;
-        if (p_iovs && p_iovs != iovs) {
-            delete[] p_iovs;
-            p_iovs = nullptr;
-        }
-        p_iovs = iovs;
-        n_iovs = to_iovecs(buf, iovs, ARRAY_SIZE(iovs), &p_iovs);
+        iovs.fromBuffer(buf);
 #if defined(KUMA_OS_WIN)
-        msg.lpBuffers = (WSABUF*)p_iovs;
-        msg.dwBufferCount = n_iovs;
+        msg.lpBuffers = (WSABUF*)iovs.data();
+        msg.dwBufferCount = iovs.size();
         msg.Control.buf = nullptr;
         msg.Control.len = 0;
         msg.dwFlags = flags;
@@ -186,8 +157,8 @@ struct SendMsgOp : public OpBase
             msg.namelen = (int)kev::km_get_addr_length(this->addr);
         }
 #else
-        msg.msg_iov = p_iovs;
-        msg.msg_iovlen = n_iovs;
+        msg.msg_iov = iovs.data();
+        msg.msg_iovlen = iovs.size();
         msg.msg_control = nullptr;
         msg.msg_controllen = 0;
         msg.msg_flags = flags;
@@ -412,8 +383,8 @@ public:
 
         kev::Op op1;
         op1.oc = op->oc;
-        op1.iovs = op->p_iovs;
-        op1.count = op->n_iovs;
+        op1.iovs = op->iovs.data();
+        op1.count = op->iovs.size();
         op1.flags = 0;
         op1.data = &op->data;
         increment();

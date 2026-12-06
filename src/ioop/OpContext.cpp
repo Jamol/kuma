@@ -47,17 +47,12 @@ void SendOp::onComplete(int res)
         }
 
         // prepare
-        if (p_iovs && p_iovs != iovs) {
-            delete[] p_iovs;
-            p_iovs = nullptr;
-        }
-        p_iovs = iovs;
-        n_iovs = to_iovecs(buf, iovs, ARRAY_SIZE(iovs), &p_iovs);
+        iovs.fromBuffer(buf);
 
         kev::Op op1;
         op1.oc = this->oc;
-        op1.iovs = p_iovs;
-        op1.count = n_iovs;
+        op1.iovs = iovs.data();
+        op1.count = iovs.size();
         op1.flags = 0;
         op1.data = &data;
         auto ret = ctx->submitOp(fd, op1);
