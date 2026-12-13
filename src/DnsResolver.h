@@ -24,6 +24,7 @@
 
 #include "kmdefs.h"
 
+#include <cstdint>
 #include <string>
 #include <map>
 #include <list>
@@ -52,10 +53,19 @@ class DnsResolver final {
 public:
     class Slot;
     using Token = std::weak_ptr<Slot>;
+
+    struct CacheStats
+    {
+        size_t entries = 0;
+        size_t bytes = 0;      // estimated bytes currently held
+        uint64_t evictions = 0;
+        uint64_t expirations = 0;
+    };
     
     static DnsResolver& get();
     KMError getAddress(const std::string &host, sockaddr_storage &addr);
     KMError getAddresses(const std::string &host, std::vector<sockaddr_storage> &addr_list);
+    CacheStats getCacheStats() const;
     // Resolve a host synchronously.
     KMError resolve(const std::string &host, sockaddr_storage &addr);
     // Resolve a host asynchronously.
@@ -107,8 +117,7 @@ protected:
     void dnsProc();
     KMError doResolve(const std::string &host, sockaddr_storage &addr);
     
-    void addRecord(const DnsRecord &dr);
-    void addRecord(DnsRecord &&dr);
+    void addRecord(const std::string &host, DnsRecord &&dr);
     
 protected:
     LockType locker_;

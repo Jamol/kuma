@@ -20,6 +20,7 @@
  */
 
 #include "DnsResolver.h"
+#include "utils/LruCache.h"
 #include "libkev/src/utils/utils.h"
 #include "libkev/src/utils/kmtrace.h"
 
@@ -46,7 +47,17 @@ using namespace kuma;
 
 KUMA_NS_BEGIN
 
-constexpr int record_expires_ms = 10000; // 10 senonds
+constexpr int record_expires_ms = 10000; // 10 seconds
+
+// Upper bounds of the process wide DNS record table.  Every outbound connection
+// contributes a key, and a peer that hands us arbitrary host names could grow
+// the table forever, so both axes are capped and entries are evicted LRU.
+// 4096 records is several times more than a busy client needs inside one 10s
+// TTL window; 4 MB caps the pathological case where each host resolves to many
+// addresses (sockaddr_storage is 128 bytes).
+constexpr size_t kDnsCacheMaxEntries = 4096;
+constexpr size_t kDnsCacheMaxBytes = 4u * 1024 * 1024;
+
 static std::string toEAIString(int v);
 
 using addrinfo_ptr = std::shared_ptr<struct addrinfo>;
@@ -54,42 +65,16 @@ using addrinfo_ptr = std::shared_ptr<struct addrinfo>;
 class DnsRecord
 {
 public:
-    DnsRecord() = default;
-    DnsRecord(const DnsRecord &rhs)
-    : host(rhs.host), addr_list(rhs.addr_list), time(rhs.time)
-    {
-        
-    }
-    DnsRecord(DnsRecord &&rhs)
-    : host(std::move(rhs.host)), addr_list(std::move(rhs.addr_list)), time(std::move(rhs.time))
-    {
-        
-    }
-    DnsRecord& operator=(const DnsRecord &rhs)
-    {
-        if (&rhs != this) {
-            host = rhs.host;
-            time = rhs.time;
-            addr_list = rhs.addr_list;
-        }
-        return *this;
-    }
-    DnsRecord& operator=(DnsRecord &&rhs)
-    {
-        if (&rhs != this) {
-            host = std::move(rhs.host);
-            time = std::move(rhs.time);
-            addr_list = std::move(rhs.addr_list);
-        }
-        return *this;
-    }
-    
-    std::string host;
     std::vector<sockaddr_storage> addr_list;
-    time_point<steady_clock> time;
 };
+
+static size_t recordCost(const std::string &host, const DnsRecord &dr)
+{
+    return sizeof(DnsRecord) + host.size() + dr.addr_list.size() * sizeof(sockaddr_storage);
+}
+
 static LockType s_records_locker;
-static std::map<std::string, DnsRecord> s_dns_records;
+static LruCache<std::string, DnsRecord> s_dns_records(kDnsCacheMaxEntries, kDnsCacheMaxBytes);
 
 KUMA_NS_END
 
@@ -227,55 +212,53 @@ KMError DnsResolver::doResolve(const std::string &host, sockaddr_storage &addr)
     kev::km_get_sock_addr((struct sockaddr*)&addr, sizeof(addr), ip, sizeof(ip), nullptr);
     KM_INFOTRACE("DNS resolved, host=" << host << ", ip=" << ip << ", sz=" << addr_list.size());
     DnsRecord dr;
-    dr.host = host;
-    dr.time = steady_clock::now();
     dr.addr_list = std::move(addr_list);
-    addRecord(std::move(dr));
+    addRecord(host, std::move(dr));
     return KMError::NOERR;
 }
 
-void DnsResolver::addRecord(const DnsRecord &dr)
+void DnsResolver::addRecord(const std::string &host, DnsRecord &&dr)
 {
+    auto cost = recordCost(host, dr);
+    auto expire = steady_clock::now() + milliseconds(record_expires_ms);
     LockGuard g(s_records_locker);
-    s_dns_records[dr.host] = dr;
-}
-
-void DnsResolver::addRecord(DnsRecord &&dr)
-{
-    LockGuard g(s_records_locker);
-    s_dns_records[dr.host] = std::move(dr);
+    s_dns_records.insert(host, std::move(dr), cost, expire);
 }
 
 KMError DnsResolver::getAddress(const std::string &host, sockaddr_storage &addr)
 {
     LockGuard g(s_records_locker);
-    auto it = s_dns_records.find(host);
-    if (it != s_dns_records.end()) {
-        auto current = steady_clock::now();
-        auto diff_ms = duration_cast<milliseconds>(current - it->second.time).count();
-        if (diff_ms < record_expires_ms && !it->second.addr_list.empty()) {
-            addr = it->second.addr_list[0];
-            return KMError::NOERR;
-        }
-        s_dns_records.erase(it);
+    // The record is only valid while s_records_locker is held; copy what we need
+    // out before returning (see LruCache::find).
+    auto *record = s_dns_records.find(host);
+    if (!record || record->addr_list.empty()) {
+        return KMError::NOT_EXIST;
     }
-    return KMError::NOT_EXIST;
+    addr = record->addr_list[0];
+    return KMError::NOERR;
 }
 
 KMError DnsResolver::getAddresses(const std::string &host, std::vector<sockaddr_storage> &addr_list)
 {
     LockGuard g(s_records_locker);
-    auto it = s_dns_records.find(host);
-    if (it != s_dns_records.end()) {
-        auto current = steady_clock::now();
-        auto diff_ms = duration_cast<milliseconds>(current - it->second.time).count();
-        if (diff_ms < record_expires_ms && !it->second.addr_list.empty()) {
-            addr_list = it->second.addr_list;
-            return KMError::NOERR;
-        }
-        s_dns_records.erase(it);
+    auto *record = s_dns_records.find(host);
+    if (!record || record->addr_list.empty()) {
+        return KMError::NOT_EXIST;
     }
-    return KMError::NOT_EXIST;
+    addr_list = record->addr_list;
+    return KMError::NOERR;
+}
+
+DnsResolver::CacheStats DnsResolver::getCacheStats() const
+{
+    LockGuard g(s_records_locker);
+    auto s = s_dns_records.getStats();
+    CacheStats stats;
+    stats.entries = s.entries;
+    stats.bytes = s.cost;
+    stats.evictions = s.evictions;
+    stats.expirations = s.expirations;
+    return stats;
 }
 
 KUMA_NS_BEGIN
