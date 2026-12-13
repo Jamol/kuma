@@ -34,7 +34,17 @@
 KUMA_NS_BEGIN
 
 /**
- * Flat iovec view of a KMBuffer chain, owned by the list.
+ * Flat iovec view over a KMBuffer chain. The list owns the iovec array
+ * (stack storage, or a heap fallback when the chain is longer than
+ * kStackCapacity) but NOT the bytes: every iov_base points straight into a
+ * node's read pointer, nothing is copied.
+ *
+ * The view is non-owning, so it is only valid while the source chain is
+ * untouched. Advancing a node's read pointer (any read from the chain),
+ * appending, clearing or resetting the buffer, or destroying it leaves the
+ * cached iov_base pointers stale or dangling. Refill with fromBuffer()
+ * instead of holding an IovList around; use it at the send call site and let
+ * it go out of scope.
  *
  * Typical use:
  *     IovList iovs;
