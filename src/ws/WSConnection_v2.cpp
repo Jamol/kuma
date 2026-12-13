@@ -139,6 +139,11 @@ KMError WSConnection_V2::sendResponse(int status_code)
     return ret;
 }
 
+int WSConnection_V2::send(const KMBuffer &buf)
+{
+    return stream_->sendData(buf);
+}
+
 int WSConnection_V2::send(const iovec* iovs, int count)
 {
     if (count <= 0) {

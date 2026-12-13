@@ -151,6 +151,11 @@ KMError WSConnection_V1::attachSocket(TcpSocket::Impl&& tcp,
     return stream_->attachSocket(std::move(tcp), std::move(parser), init_buf);
 }
 
+int WSConnection_V1::send(const KMBuffer &buf)
+{
+    return stream_->sendData(buf);
+}
+
 int WSConnection_V1::send(const iovec* iovs, int count)
 {
     if (count <= 0) {
