@@ -293,6 +293,14 @@ void WSConnection_V1::handleUpgradeResponse()
     
     if (err == KMError::NOERR) {
         checkHandshake();
+        // RFC 6455, 4.1: the server must not select an extension that the
+        // client did not offer in its handshake
+        if (!isExtensionOffered(stream_->getOutgoingHeaders(), extensions_)) {
+            KM_ERRXTRACE("handleUpgradeResponse, unoffered Sec-WebSocket-Extensions: "<<extensions_);
+            err = KMError::PROTO_ERROR;
+        }
+    }
+    if (err == KMError::NOERR) {
         onStateOpen();
     } else {
         onStateError(err);

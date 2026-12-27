@@ -78,6 +78,10 @@ protected:
     State getState() { return state_; }
     void onStateOpen();
     virtual void onStateError(KMError err);
+    // RFC 6455, 4.1: every extension listed in the server's answer must be one
+    // the client offered in its handshake. offer_headers are the outgoing
+    // request headers; an empty answer always passes.
+    static bool isExtensionOffered(const HttpHeader &offer_headers, const std::string &answer);
     
 protected:
     State                   state_ = State::IDLE;
