@@ -26,22 +26,52 @@
 
 KUMA_NS_USING
 
+namespace {
+
+// Bounds for the process wide HTTP object cache.  Keys are URLs chosen by the
+// caller (and, for redirects/proxying, ultimately by peers), so an unbounded map
+// was a one-line memory exhaustion.
+//  - 32 MB total / 512 objects: a small cache by design, it exists to serve
+//    repeated requests for the same object in flight, not as a full proxy cache;
+//  - 4 MB per object: a single large response is not cached at all, otherwise it
+//    would evict everything else and (being huge and rare) never pay off.
+// Cost is an estimate of the retained bytes (key + header names/values + body);
+// it deliberately ignores allocator slack, it only has to be monotonic.
+constexpr size_t kMaxHttpCacheBytes = 32u * 1024 * 1024;
+constexpr size_t kMaxHttpCacheEntries = 512;
+constexpr size_t kMaxHttpCacheEntryBytes = 4u * 1024 * 1024;
+
+size_t cacheCost(const std::string &key, const HeaderVector &headers, size_t body_size)
+{
+    size_t cost = key.size() + body_size;
+    for (auto &kv : headers) {
+        cost += kv.first.size() + kv.second.size() + (sizeof(std::string) * 2);
+    }
+    return cost;
+}
+
+} // namespace
+
+HttpCache::HttpCache()
+    : caches_(kMaxHttpCacheEntries, kMaxHttpCacheBytes)
+{
+}
+
 bool HttpCache::getCache(const std::string &key, int &status_code, HeaderVector &headers, KMBuffer &body)
 {
     std::lock_guard<std::mutex> g(mutex_);
-    auto it = caches_.find(key);
-    if (it == caches_.end()) {
-        return false;
-    }
     auto now_time = steady_clock::now();
-    if (now_time > it->second.expire_time) {
-        caches_.erase(it);
+    // find() drops the entry if it has expired and refreshes its LRU position.
+    // The record stays valid until the next mutation, i.e. for as long as we
+    // hold mutex_ here.
+    auto *record = caches_.find(key, now_time);
+    if (!record) {
         return false;
     }
-    status_code = it->second.status_code;
-    headers = it->second.headers;
-    body = *(it->second.body.get());
-    auto age = duration_cast<std::chrono::seconds>(now_time - it->second.receive_time).count();
+    status_code = record->status_code;
+    headers = record->headers;
+    body = *(record->body.get());
+    auto age = duration_cast<std::chrono::seconds>(now_time - record->receive_time).count();
     headers.emplace_back("Age", std::to_string(age));
     return true;
 }
@@ -58,12 +88,32 @@ void HttpCache::setCache(const std::string &key, int status_code, HeaderVector h
 void HttpCache::setCache(const std::string &key, int status_code, HeaderVector headers, KMBuffer &body)
 {
     auto max_age = getMaxAgeOfCache(headers);
-    KM_INFOTRACE("HttpCache::setCache, key="<<key<<", max_age="<<max_age<<", body="<<body.chainLength());
+    auto body_size = body.chainLength();
+    KM_INFOTRACE("HttpCache::setCache, key="<<key<<", max_age="<<max_age<<", body="<<body_size);
     if (max_age <= 0) {
         return;
     }
+    if (body_size > kMaxHttpCacheEntryBytes) {
+        KM_INFOTRACE("HttpCache::setCache, body too large to cache, size=" << body_size);
+        return;
+    }
+    auto cost = cacheCost(key, headers, body_size);
+    auto receive_time = steady_clock::now();
     std::lock_guard<std::mutex> g(mutex_);
-    caches_[key] = {status_code, std::move(headers), body, max_age};
+    caches_.insert(key, CacheRecord(status_code, std::move(headers), body, receive_time),
+                   cost, receive_time + seconds(max_age));
+}
+
+HttpCache::Stats HttpCache::getStats() const
+{
+    std::lock_guard<std::mutex> g(mutex_);
+    auto s = caches_.getStats();
+    Stats stats;
+    stats.entries = s.entries;
+    stats.bytes = s.cost;
+    stats.evictions = s.evictions;
+    stats.expirations = s.expirations;
+    return stats;
 }
 
 HttpCache& HttpCache::instance()

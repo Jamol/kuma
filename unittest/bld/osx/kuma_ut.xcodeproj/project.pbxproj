@@ -11,6 +11,7 @@
 		6F7FC4E41F4AE1780038360B /* libgtest.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F7FC4D71F4AE11D0038360B /* libgtest.a */; };
 		6FE4B69E1FB746C400B22C9D /* KMBufferTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6FE4B6951FB746C400B22C9D /* KMBufferTest.cpp */; };
 		6FF2523822864B0F00663403 /* Base64Test.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6FF2523722864B0F00663403 /* Base64Test.cpp */; };
+		6FE4B6C21FB746C400B22C9D /* WebSocketFrameTest.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6FE4B6C11FB746C400B22C9D /* WebSocketFrameTest.cpp */; };
 		6FF2524E22864F3200663403 /* kuma.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F30AFFA1FBC090000532B8B /* kuma.dylib */; };
 /* End PBXBuildFile section */
 
@@ -107,6 +108,7 @@
 		6FE4B6951FB746C400B22C9D /* KMBufferTest.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = KMBufferTest.cpp; path = ../../../KMBufferTest.cpp; sourceTree = "<group>"; };
 		6FF2521C2286487E00663403 /* testutil.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = testutil.h; path = ../../../testutil.h; sourceTree = "<group>"; };
 		6FF2523722864B0F00663403 /* Base64Test.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = Base64Test.cpp; path = ../../../Base64Test.cpp; sourceTree = "<group>"; };
+		6FE4B6C11FB746C400B22C9D /* WebSocketFrameTest.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = WebSocketFrameTest.cpp; path = ../../../WebSocketFrameTest.cpp; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -152,6 +154,7 @@
 			isa = PBXGroup;
 			children = (
 				6FF2523722864B0F00663403 /* Base64Test.cpp */,
+				6FE4B6C11FB746C400B22C9D /* WebSocketFrameTest.cpp */,
 				6FF2521C2286487E00663403 /* testutil.h */,
 				6FE4B6951FB746C400B22C9D /* KMBufferTest.cpp */,
 				6F7FC4891F4ADFD10038360B /* main.cpp */,
@@ -319,6 +322,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6FF2523822864B0F00663403 /* Base64Test.cpp in Sources */,
+				6FE4B6C21FB746C400B22C9D /* WebSocketFrameTest.cpp in Sources */,
 				6F7FC48A1F4ADFD10038360B /* main.cpp in Sources */,
 				6FE4B69E1FB746C400B22C9D /* KMBufferTest.cpp in Sources */,
 			);

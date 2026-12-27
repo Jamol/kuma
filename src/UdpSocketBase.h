@@ -79,7 +79,6 @@ protected:
 protected:
     bool                connected_{ false };
     bool                sock_ready_{ false };
-    uint32_t            flags_{ 0 };
     int                 sock_type_{ 2/*SOCK_DGRAM*/ };
     int                 sock_proto_{ 0 };
     

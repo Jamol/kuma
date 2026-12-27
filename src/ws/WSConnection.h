@@ -55,6 +55,7 @@ public:
     virtual KMError setSslFlags(uint32_t ssl_flags) = 0;
     virtual KMError connect(const std::string& ws_url) = 0;
     virtual int send(const iovec* iovs, int count) = 0;
+    virtual int send(const KMBuffer &buf) = 0;
     virtual KMError close() = 0;
     virtual bool canSendData() const = 0;
     virtual const std::string& getPath() const = 0;
@@ -77,6 +78,10 @@ protected:
     State getState() { return state_; }
     void onStateOpen();
     virtual void onStateError(KMError err);
+    // RFC 6455, 4.1: every extension listed in the server's answer must be one
+    // the client offered in its handshake. offer_headers are the outgoing
+    // request headers; an empty answer always passes.
+    static bool isExtensionOffered(const HttpHeader &offer_headers, const std::string &answer);
     
 protected:
     State                   state_ = State::IDLE;

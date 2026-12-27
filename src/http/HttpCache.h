@@ -24,9 +24,10 @@
 
 #include "httpdefs.h"
 #include "kmbuffer.h"
+#include "utils/LruCache.h"
 
+#include <cstdint>
 #include <memory>
-#include <map>
 #include <vector>
 #include <chrono>
 #include <mutex>
@@ -38,56 +39,50 @@ KUMA_NS_BEGIN
 class HttpCache
 {
 public:
+    struct Stats
+    {
+        size_t entries = 0;
+        size_t bytes = 0;      // estimated payload currently held
+        uint64_t evictions = 0;
+        uint64_t expirations = 0;
+    };
+
     bool getCache(const std::string &key, int &status_code, HeaderVector &headers, KMBuffer &body);
     //void setCache(const std::string &key, int status_code, HeaderVector headers, const uint8_t *body, size_t body_size);
     void setCache(const std::string &key, int status_code, HeaderVector headers, KMBuffer &body);
+    Stats getStats() const;
     
     static HttpCache& instance();
     static bool isCacheable(const std::string &method, const HeaderVector &headers);
     static int getMaxAgeOfCache(const HeaderVector &headers);
     
 protected:
-    HttpCache() {}
+    HttpCache();
     
 protected:
     class CacheRecord
     {
     public:
-        CacheRecord() = default;
-        CacheRecord(int code, HeaderVector &&h, KMBuffer &b, int max_age)
-            : status_code(code), headers(std::move(h)), body(b.clone()), max_age(max_age)
+        CacheRecord(int code, HeaderVector &&h, KMBuffer &b, time_point<steady_clock> recv_time)
+            : status_code(code), headers(std::move(h)), body(b.clone()), receive_time(recv_time)
         {
-            receive_time = steady_clock::now();
-            expire_time = receive_time + seconds(max_age);
         }
-        CacheRecord(CacheRecord &&other)
-        {
-            headers = std::move(other.headers);
-            body = std::move(other.body);
-            receive_time = std::move(other.receive_time);
-            expire_time = std::move(other.expire_time);
-        }
-        CacheRecord& operator=(CacheRecord &&other)
-        {
-            if (this != &other) {
-                headers = std::move(other.headers);
-                body = std::move(other.body);
-                receive_time = std::move(other.receive_time);
-                expire_time = std::move(other.expire_time);
-            }
-            return *this;
-        }
+        // Move-only member (body is a unique_ptr): the defaulted move operations
+        // are correct, hand-written ones had dropped status_code/max_age.
+        CacheRecord(CacheRecord &&other) = default;
+        CacheRecord& operator=(CacheRecord &&other) = default;
+        CacheRecord(const CacheRecord &) = delete;
+        CacheRecord& operator=(const CacheRecord &) = delete;
+        
         int status_code = 0;
         HeaderVector headers;
         KMBuffer::Ptr body;
-        int max_age = 0;
         time_point<steady_clock> receive_time;
-        time_point<steady_clock> expire_time;
     };
-    using CacheMap = std::map<std::string, CacheRecord>;
+    using CacheMap = LruCache<std::string, CacheRecord>;
     
     CacheMap caches_;
-    std::mutex mutex_;
+    mutable std::mutex mutex_;
 };
 
 KUMA_NS_END

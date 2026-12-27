@@ -151,6 +151,11 @@ KMError WSConnection_V1::attachSocket(TcpSocket::Impl&& tcp,
     return stream_->attachSocket(std::move(tcp), std::move(parser), init_buf);
 }
 
+int WSConnection_V1::send(const KMBuffer &buf)
+{
+    return stream_->sendData(buf);
+}
+
 int WSConnection_V1::send(const iovec* iovs, int count)
 {
     if (count <= 0) {
@@ -288,6 +293,14 @@ void WSConnection_V1::handleUpgradeResponse()
     
     if (err == KMError::NOERR) {
         checkHandshake();
+        // RFC 6455, 4.1: the server must not select an extension that the
+        // client did not offer in its handshake
+        if (!isExtensionOffered(stream_->getOutgoingHeaders(), extensions_)) {
+            KM_ERRXTRACE("handleUpgradeResponse, unoffered Sec-WebSocket-Extensions: "<<extensions_);
+            err = KMError::PROTO_ERROR;
+        }
+    }
+    if (err == KMError::NOERR) {
         onStateOpen();
     } else {
         onStateError(err);

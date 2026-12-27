@@ -139,6 +139,11 @@ KMError WSConnection_V2::sendResponse(int status_code)
     return ret;
 }
 
+int WSConnection_V2::send(const KMBuffer &buf)
+{
+    return stream_->sendData(buf);
+}
+
 int WSConnection_V2::send(const iovec* iovs, int count)
 {
     if (count <= 0) {
@@ -219,6 +224,14 @@ void WSConnection_V2::handleHandshakeResponse()
     
     if (err == KMError::NOERR) {
         checkHandshake();
+        // RFC 6455, 4.1: the server must not select an extension that the
+        // client did not offer in its handshake
+        if (!isExtensionOffered(stream_->getOutgoingHeaders(), extensions_)) {
+            KM_ERRXTRACE("handleHandshakeResponse, unoffered Sec-WebSocket-Extensions: "<<extensions_);
+            err = KMError::PROTO_ERROR;
+        }
+    }
+    if (err == KMError::NOERR) {
         onStateOpen();
     } else {
         onStateError(err);
